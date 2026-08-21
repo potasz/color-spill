@@ -10,10 +10,16 @@ document.addEventListener('DOMContentLoaded', function() {
     { x: -1, y: 0 }
   ];
 
+  const ANIM_CELL_DURATION_MS = 250;  // TODO: settings panel
+  const ANIM_STAGGER_MS = 3;          // TODO: settings panel
+
   const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
   const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
   let stepCounter = 0;
   let isGameWon = false;
+  let cellTransitions = null;
+  let pendingSpill = null;
+  let activeSpill = false;
 
   const canvas = document.getElementById("myCanvas");
   const ctx = canvas.getContext("2d");
@@ -26,6 +32,37 @@ document.addEventListener('DOMContentLoaded', function() {
   let canvasDisplayHeight = 0;
   let cellWidth = 0;
   let cellHeight = 0;
+
+  const colorRgbCache = new Map();
+  function colorToRgb(name) {
+    const cached = colorRgbCache.get(name);
+    if (cached) return cached;
+    const hex = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    const rgb = m
+      ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]
+      : [0, 0, 0];
+    colorRgbCache.set(name, rgb);
+    return rgb;
+  }
+
+  function rgbToCss(r, g, b) {
+    const toHex = (n) => {
+      const v = Math.max(0, Math.min(255, Math.round(n)));
+      return v.toString(16).padStart(2, "0");
+    };
+    return "#" + toHex(r) + toHex(g) + toHex(b);
+  }
+
+  function lerpColor(fromName, toName, t) {
+    const a = colorToRgb(fromName);
+    const b = colorToRgb(toName);
+    return rgbToCss(
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t
+    );
+  }
 
   function getCSSColor(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
@@ -49,6 +86,9 @@ document.addEventListener('DOMContentLoaded', function() {
     stepCounter = 0;
     isGameWon = false;
     document.body.classList.remove("win-animation");
+    cellTransitions = null;
+    pendingSpill = null;
+    activeSpill = false;
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
@@ -67,6 +107,9 @@ document.addEventListener('DOMContentLoaded', function() {
     stepCounter = 0;
     isGameWon = false;
     document.body.classList.remove("win-animation");
+    cellTransitions = null;
+    pendingSpill = null;
+    activeSpill = false;
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
@@ -81,10 +124,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function draw() {
     ctx.clearRect(0, 0, canvasDisplayWidth, canvasDisplayHeight);
+    const now = performance.now();
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
-        ctx.fillStyle = getCSSColor(table[i][j]);
+        const key = i * GRID_WIDTH + j;
+        const transition = cellTransitions && cellTransitions.get(key);
+        if (transition) {
+          const t = Math.max(0, Math.min(1, (now - transition.start) / ANIM_CELL_DURATION_MS));
+          ctx.fillStyle = lerpColor(transition.fromColor, transition.toColor, t);
+        } else {
+          ctx.fillStyle = getCSSColor(table[i][j]);
+        }
         ctx.fillRect(j * cellWidth, i * cellHeight, cellWidth, cellHeight);
       }
     }
@@ -104,43 +155,120 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
+    if (activeSpill) {
+      pendingSpill = { toColor };
+      return;
+    }
+
     const fromColor = table[0][0];
     if (fromColor === toColor) {
       return;
     }
 
     stepCounter++;
-    doSpill(0, 0, fromColor, toColor);
+    startAnimatedSpill(toColor);
+  }
+
+  function startAnimatedSpill(toColor) {
+    const fromColor = table[0][0];
+    const cells = collectSpill(fromColor);
+    if (cells.length === 0) {
+      return;
+    }
+    sortCellsByRipple(cells);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      commitSpill(cells, toColor);
+      return;
+    }
+
+    activeSpill = true;
+    const baseStart = performance.now();
+    const transitions = new Map();
+    for (let i = 0; i < cells.length; i++) {
+      const [x, y] = cells[i];
+      transitions.set(y * GRID_WIDTH + x, {
+        start: baseStart + i * ANIM_STAGGER_MS,
+        fromColor,
+        toColor
+      });
+    }
+    cellTransitions = transitions;
+
+    const totalMs = (cells.length - 1) * ANIM_STAGGER_MS + ANIM_CELL_DURATION_MS;
+
+    function frame(now) {
+      draw();
+      if (now - baseStart < totalMs) {
+        requestAnimationFrame(frame);
+      } else {
+        finishAnimatedSpill(cells, toColor);
+      }
+    }
+
+    requestAnimationFrame(frame);
+
+    if (navigator.vibrate) {
+      navigator.vibrate(10);
+    }
+  }
+
+  function collectSpill(fromColor) {
+    const cells = [];
+    const visited = new Uint8Array(GRID_WIDTH * GRID_HEIGHT);
+    const stack = [[0, 0]];
+    while (stack.length > 0) {
+      const [x, y] = stack.pop();
+      const key = y * GRID_WIDTH + x;
+      if (visited[key]) continue;
+      visited[key] = 1;
+      cells.push([x, y]);
+      for (let i = 0; i < DIRECTIONS.length; i++) {
+        const dir = DIRECTIONS[i];
+        const nx = x + dir.x;
+        const ny = y + dir.y;
+        if (nx >= 0 && nx < GRID_WIDTH && ny >= 0 && ny < GRID_HEIGHT && table[ny][nx] === fromColor) {
+          stack.push([nx, ny]);
+        }
+      }
+    }
+    return cells;
+  }
+
+  function sortCellsByRipple(cells) {
+    cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  }
+
+  function finishAnimatedSpill(cells, toColor) {
+    cellTransitions = null;
+    activeSpill = false;
+    commitSpill(cells, toColor);
+  }
+
+  function commitSpill(cells, toColor) {
+    for (let i = 0; i < cells.length; i++) {
+      const [x, y] = cells[i];
+      table[y][x] = toColor;
+    }
     setupHighDPICanvas();
     draw();
     updateStepCounter();
 
-    if (navigator.vibrate) {
-      navigator.vibrate(10);
+    if (pendingSpill && !isGameWon && !isReady()) {
+      const next = pendingSpill;
+      pendingSpill = null;
+      const fromColor = table[0][0];
+      if (fromColor !== next.toColor) {
+        stepCounter++;
+        startAnimatedSpill(next.toColor);
+        return;
+      }
     }
 
     if (isReady()) {
       isGameWon = true;
       drawReady();
       triggerWinAnimation();
-    }
-  }
-
-  function doSpill(x, y, fromColor, toColor) {
-    if (fromColor === toColor) {
-      return;
-    }
-
-    table[y][x] = toColor;
-
-    for (let i = 0; i < DIRECTIONS.length; i++) {
-      const dir = DIRECTIONS[i];
-      const nx = x + dir.x;
-      const ny = y + dir.y;
-
-      if (nx >= 0 && nx < GRID_WIDTH && ny >= 0 && ny < GRID_HEIGHT && table[ny][nx] === fromColor) {
-        doSpill(nx, ny, fromColor, toColor);
-      }
     }
   }
 
