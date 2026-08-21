@@ -48,12 +48,12 @@
 }
 
 [data-theme="dark"] {
-  --color-red: #ef5350;
-  --color-green: #66bb6a;
-  --color-blue: #42a5f5;
-  --color-yellow: #ffee58;
-  --color-purple: #ba68c8;
-  --color-turquoise: #26c6da;
+  --color-red: #e53935;
+  --color-green: #43a047;
+  --color-blue: #1e88e5;
+  --color-yellow: #fdd835;
+  --color-purple: #8e24aa;
+  --color-turquoise: #00acc1;
 
   --bg-primary: #121212;
   --bg-surface: #1e1e1e;
@@ -74,12 +74,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-red: #ef5350;
-    --color-green: #66bb6a;
-    --color-blue: #42a5f5;
-    --color-yellow: #ffee58;
-    --color-purple: #ba68c8;
-    --color-turquoise: #26c6da;
+    --color-red: #e53935;
+    --color-green: #43a047;
+    --color-blue: #1e88e5;
+    --color-yellow: #fdd835;
+    --color-purple: #8e24aa;
+    --color-turquoise: #00acc1;
 
     --bg-primary: #121212;
     --bg-surface: #1e1e1e;
