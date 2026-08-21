@@ -397,12 +397,20 @@ body {
     max-height: 90vh;
     border-radius: var(--radius-lg);
     transform: translate(-50%, -50%) scale(0.9) translateY(100%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform var(--transition-spring), opacity var(--transition-normal), visibility var(--transition-normal);
   }
 
   .settings-panel.visible {
     transform: translate(-50%, -50%) scale(1) translateY(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 }
+
 .panel-header {
   display: flex;
   align-items: center;

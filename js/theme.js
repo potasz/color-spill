@@ -11,7 +11,6 @@ document.addEventListener('DOMContentLoaded', function() {
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
 
   if (!settingsBtn || !settingsPanel || !overlay || !closeSettingsBtn) {
-    document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;top:0;left:0;background:red;color:white;padding:10px;z-index:9999;">Theme.js: Missing elements</div>');
     return;
   }
 
@@ -78,23 +77,19 @@ document.addEventListener('DOMContentLoaded', function() {
     closeSettings();
   });
 
-  overlay.addEventListener('click', function(e) {
-    closeSettings();
-  });
+  overlay.addEventListener('click', closeSettings);
 
   settingsPanel.addEventListener('click', function(e) {
     e.stopPropagation();
   });
 
-  if (themeOptions) {
-    themeOptions.forEach(function(btn) {
-      btn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        setAuto(false);
-        setTheme(btn.dataset.theme);
-      });
+  themeOptions.forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      setAuto(false);
+      setTheme(btn.dataset.theme);
     });
-  }
+  });
 
   if (themeAutoCheckbox) {
     themeAutoCheckbox.addEventListener('change', function(e) {
