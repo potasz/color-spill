@@ -1,7 +1,7 @@
 :root {
   --color-red: #e53935;
   --color-green: #43a047;
-  --color-blue: #1e88e5;
+  --color-blue: #1565c0;
   --color-yellow: #fdd835;
   --color-purple: #8e24aa;
   --color-turquoise: #00acc1;
@@ -50,7 +50,7 @@
 [data-theme="dark"] {
   --color-red: #e53935;
   --color-green: #43a047;
-  --color-blue: #1e88e5;
+  --color-blue: #1565c0;
   --color-yellow: #fdd835;
   --color-purple: #8e24aa;
   --color-turquoise: #00acc1;
@@ -76,7 +76,7 @@
   :root:not([data-theme="light"]) {
     --color-red: #e53935;
     --color-green: #43a047;
-    --color-blue: #1e88e5;
+    --color-blue: #1565c0;
     --color-yellow: #fdd835;
     --color-purple: #8e24aa;
     --color-turquoise: #00acc1;
