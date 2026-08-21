@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function() {
   let currentAnimation = createRippleAnimation();
   const animationFactories = {
     ripple: createRippleAnimation,
+    border: createBorderPulseAnimation,
     off: createOffAnimation
   };
 
@@ -111,6 +112,74 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function createOffAnimation() {
+    return {
+      plan() {},
+      buildTransitions() {
+        return { transitions: new Map(), totalMs: 0 };
+      },
+      sampleColor(transition, now) {
+        return transition.toColor;
+      }
+    };
+  }
+
+  function createBorderPulseAnimation() {
+    return {
+      cellDurationMs: 180,
+      ringStaggerMs: 70,
+      intraRingStaggerMs: 1,
+      totalDurationMs: 1000,
+
+      plan(cells) {
+        const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
+        const depths = new Array(cells.length);
+        for (let i = 0; i < cells.length; i++) {
+          const [x, y] = cells[i];
+          let d = 0;
+          for (let k = 0; k < DIRECTIONS.length; k++) {
+            const dir = DIRECTIONS[k];
+            const nx = x + dir.x;
+            const ny = y + dir.y;
+            const inBounds = nx >= 0 && nx < GRID_WIDTH && ny >= 0 && ny < GRID_HEIGHT;
+            if (!inBounds || !cellSet.has(ny * GRID_WIDTH + nx)) {
+              d++;
+            }
+          }
+          depths[i] = d;
+        }
+        cells.forEach((_, i) => {
+          cells[i] = [cells[i][0], cells[i][1], depths[i]];
+        });
+        cells.sort((a, b) => a[2] - b[2]);
+      },
+
+      buildTransitions(cells, fromColor, toColor, baseStart) {
+        const transitions = new Map();
+        let lastStart = baseStart;
+        for (let i = 0; i < cells.length; i++) {
+          const [x, y, depth] = cells[i];
+          const start = baseStart + depth * this.ringStaggerMs + i * this.intraRingStaggerMs;
+          if (start > lastStart) lastStart = start;
+          transitions.set(y * GRID_WIDTH + x, {
+            start,
+            fromColor,
+            toColor,
+            durationMs: this.cellDurationMs
+          });
+        }
+        const totalMs = Math.min(
+          (lastStart - baseStart) + this.cellDurationMs,
+          this.totalDurationMs
+        );
+        return { transitions, totalMs };
+      },
+
+      sampleColor(transition, now) {
+        const t = Math.max(0, Math.min(1, (now - transition.start) / transition.durationMs));
+        return lerpColor(transition.fromColor, transition.toColor, t);
+      }
+    };
+
     return {
       plan() {},
       buildTransitions() {
