@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<script src="js/main.js"></script>
+<style>
+    .button {
+        border: none;
+        color: black;
+        padding: 15px 15px;
+        text-align: center;
+        text-decoration: none;
+        display: inline-block;
+        font-size: 16px;
+        margin: 4px 2px;
+        cursor: pointer;
+    }
+
+    .button-green {background-color: green;}
+    .button-red {background-color: red;}
+    .button-blue {background-color: blue;}
+    .button-yellow {background-color: yellow;}
+    .button-purple {background-color: purple;}
+    .button-turquoise {background-color: turquoise;}
+</style>
+
+<body>
+<table border="0px">
+    <tr>
+        <td colspan="6" align="middle">
+            <h1>Spill the colors</h1>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="6">
+            <canvas id="myCanvas" width="300" height="300" style="border:1px solid #d3d3d3;">
+            Your browser does not support the HTML canvas tag.</canvas>
+        </td>
+    </tr>
+    <tr>
+    </tr>
+    <tr>
+        <td colspan="6">
+            <table width="100%">
+                <tr>
+                    <td>
+                        <button class="button button-red" onclick="spill('red')"></button>
+                    </td>
+                    <td>
+                        <button class="button button-green" onclick="spill('green')"></button>
+                    </td>
+                    <td>
+                        <button class="button button-blue" onclick="spill('blue')"></button>
+                    </td>
+                    <td>
+                        <button class="button button-yellow" onclick="spill('yellow')"></button>
+                    </td>
+                    <td>
+                        <button class="button button-purple" onclick="spill('purple')"></button>
+                    </td>
+                    <td>
+                        <button class="button button-turquoise" onclick="spill('turquoise')"></button>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <tr>
+        <td align="middle">
+            <h2>Number of steps:</h2>
+        </td>
+        <td colspan="5" align="left" width="20%">
+            <h2><div id="stepCounter">0</div></h2>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="6">
+            <table width="100%">
+                <td align="middle">
+                    <button class="button" onclick="restart()">Restart</button>
+                </td>
+                <td align="middle">
+                    <button class="button" onclick="init()">New table</button>
+                </td>
+            </table>
+        </td>
+    </tr>
+<br>
+
+</table>
+<script>
+    init();
+</script>
+</body>
+</html>
