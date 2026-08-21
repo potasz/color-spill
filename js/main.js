@@ -10,8 +10,7 @@ document.addEventListener('DOMContentLoaded', function() {
     { x: -1, y: 0 }
   ];
 
-  const ANIM_CELL_DURATION_MS = 250;  // TODO: settings panel
-  const ANIM_STAGGER_MS = 3;          // TODO: settings panel
+  let currentAnimation = createRippleAnimation();
 
   const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
   const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
@@ -66,6 +65,43 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function getCSSColor(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+  }
+
+  function createRippleAnimation() {
+    return {
+      // TODO: settings panel
+      cellDurationMs: 180,
+      staggerMs: 1.5,
+      totalDurationMs: 700,
+
+      plan(cells) {
+        cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+      },
+
+      buildTransitions(cells, fromColor, toColor, baseStart) {
+        const transitions = new Map();
+        const lastStart = baseStart + (cells.length - 1) * this.staggerMs;
+        for (let i = 0; i < cells.length; i++) {
+          const [x, y] = cells[i];
+          transitions.set(y * GRID_WIDTH + x, {
+            start: baseStart + i * this.staggerMs,
+            fromColor,
+            toColor,
+            durationMs: this.cellDurationMs
+          });
+        }
+        return { transitions, totalMs: (lastStart - baseStart) + this.cellDurationMs };
+      },
+
+      sampleColor(transition, now) {
+        const t = Math.max(0, Math.min(1, (now - transition.start) / transition.durationMs));
+        return lerpColor(transition.fromColor, transition.toColor, t);
+      }
+    };
+  }
+
+  function setAnimation(animation) {
+    currentAnimation = animation;
   }
 
   function setupHighDPICanvas() {
@@ -131,8 +167,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const key = i * GRID_WIDTH + j;
         const transition = cellTransitions && cellTransitions.get(key);
         if (transition) {
-          const t = Math.max(0, Math.min(1, (now - transition.start) / ANIM_CELL_DURATION_MS));
-          ctx.fillStyle = lerpColor(transition.fromColor, transition.toColor, t);
+          ctx.fillStyle = currentAnimation.sampleColor(transition, now);
         } else {
           ctx.fillStyle = getCSSColor(table[i][j]);
         }
@@ -175,7 +210,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (cells.length === 0) {
       return;
     }
-    sortCellsByRipple(cells);
+    currentAnimation.plan(cells);
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       commitSpill(cells, toColor);
@@ -184,18 +219,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     activeSpill = true;
     const baseStart = performance.now();
-    const transitions = new Map();
-    for (let i = 0; i < cells.length; i++) {
-      const [x, y] = cells[i];
-      transitions.set(y * GRID_WIDTH + x, {
-        start: baseStart + i * ANIM_STAGGER_MS,
-        fromColor,
-        toColor
-      });
-    }
+    const { transitions, totalMs } = currentAnimation.buildTransitions(cells, fromColor, toColor, baseStart);
     cellTransitions = transitions;
-
-    const totalMs = (cells.length - 1) * ANIM_STAGGER_MS + ANIM_CELL_DURATION_MS;
 
     function frame(now) {
       draw();
@@ -233,10 +258,6 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
     return cells;
-  }
-
-  function sortCellsByRipple(cells) {
-    cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
   }
 
   function finishAnimatedSpill(cells, toColor) {
