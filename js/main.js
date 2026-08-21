@@ -11,6 +11,10 @@ document.addEventListener('DOMContentLoaded', function() {
   ];
 
   let currentAnimation = createRippleAnimation();
+  const animationFactories = {
+    ripple: createRippleAnimation,
+    off: createOffAnimation
+  };
 
   const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
   const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
@@ -26,6 +30,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const colorButtons = document.querySelectorAll(".color-btn");
   const restartBtn = document.getElementById("restartBtn");
   const newGameBtn = document.getElementById("newGameBtn");
+  const animationOptions = document.querySelectorAll(".animation-option");
 
   let canvasDisplayWidth = 0;
   let canvasDisplayHeight = 0;
@@ -100,8 +105,21 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
-  function setAnimation(animation) {
-    currentAnimation = animation;
+  function setAnimation(name) {
+    const factory = animationFactories[name] || createRippleAnimation;
+    currentAnimation = factory();
+  }
+
+  function createOffAnimation() {
+    return {
+      plan() {},
+      buildTransitions() {
+        return { transitions: new Map(), totalMs: 0 };
+      },
+      sampleColor(transition, now) {
+        return transition.toColor;
+      }
+    };
   }
 
   function setupHighDPICanvas() {
@@ -222,6 +240,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const { transitions, totalMs } = currentAnimation.buildTransitions(cells, fromColor, toColor, baseStart);
     cellTransitions = transitions;
 
+    if (totalMs === 0) {
+      finishAnimatedSpill(cells, toColor);
+      return;
+    }
+
     function frame(now) {
       draw();
       if (now - baseStart < totalMs) {
@@ -329,6 +352,19 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  function selectAnimation(name) {
+    setAnimation(name);
+    animationOptions.forEach((btn) => {
+      const isActive = btn.dataset.animation === name;
+      btn.setAttribute("aria-checked", isActive ? "true" : "false");
+      btn.tabIndex = isActive ? 0 : -1;
+    });
+  }
+
+  function handleAnimationClick(e) {
+    selectAnimation(e.currentTarget.dataset.animation);
+  }
+
   function bindEvents() {
     colorButtons.forEach(btn => {
       btn.addEventListener("click", handleColorClick);
@@ -337,6 +373,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     restartBtn.addEventListener("click", restart);
     newGameBtn.addEventListener("click", init);
+
+    animationOptions.forEach((btn) => {
+      btn.addEventListener("click", handleAnimationClick);
+    });
 
     window.addEventListener("resize", handleResize);
     window.addEventListener("orientationchange", () => {
