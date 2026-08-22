@@ -113,9 +113,9 @@ document.addEventListener('DOMContentLoaded', function() {
     setTheme(stored || getSystemTheme());
   }
 
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
     if (isAuto) {
-      setTheme(e.matches ? 'dark' : 'light');
-    }
-  });
+      setTheme(getSystemTheme());
+     }
+   });
 });

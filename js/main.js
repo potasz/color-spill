@@ -10,16 +10,16 @@ document.addEventListener('DOMContentLoaded', function() {
     { x: -1, y: 0 }
   ];
 
-  let currentAnimation = createBorderPulseAnimation();
   const animationFactories = {
     ripple: createRippleAnimation,
     border: createBorderPulseAnimation,
     flash: createFlashAnimation,
     off: createOffAnimation
   };
+  let currentAnimation = createBorderPulseAnimation();
 
-  const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
-  const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH).fill("red"));
+  const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH));
+  const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH));
   let stepCounter = 0;
   let isGameWon = false;
   let cellTransitions = null;
@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let cellHeight = 0;
 
   const colorRgbCache = new Map();
+  const cssCache = new Map();
+
   function colorToRgb(name) {
     const cached = colorRgbCache.get(name);
     if (cached) return cached;
@@ -52,11 +54,16 @@ document.addEventListener('DOMContentLoaded', function() {
     return rgb;
   }
 
+  function getCSSColor(name) {
+    const cached = cssCache.get(name);
+    if (cached !== undefined) return cached;
+    const value = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+    cssCache.set(name, value);
+    return value;
+  }
+
   function rgbToCss(r, g, b) {
-    const toHex = (n) => {
-      const v = Math.max(0, Math.min(255, Math.round(n)));
-      return v.toString(16).padStart(2, "0");
-    };
+    const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
     return "#" + toHex(r) + toHex(g) + toHex(b);
   }
 
@@ -80,11 +87,10 @@ document.addEventListener('DOMContentLoaded', function() {
     return clamp01((now - transition.start) / transition.durationMs);
   }
 
-  function getCSSColor(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+  function standardSampleColor(transition, now) {
+    return lerpColor(transition.fromColor, transition.toColor, progress(transition, now));
   }
 
-  // Shared helper: staggered map builder (Manhattan ripple / simultaneous)
   function buildStaggeredTransitions(cells, fromColor, toColor, baseStart, staggerMs, durationMs) {
     const transitions = new Map();
     const lastStart = baseStart + Math.max(0, cells.length - 1) * staggerMs;
@@ -102,10 +108,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function createRippleAnimation() {
     return {
-      // TODO: settings panel
       cellDurationMs: 180,
       staggerMs: 1.5,
-      totalDurationMs: 700,
 
       plan(cells) {
         cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
@@ -115,9 +119,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, this.staggerMs, this.cellDurationMs);
       },
 
-      sampleColor(transition, now) {
-        return lerpColor(transition.fromColor, transition.toColor, progress(transition, now));
-      }
+      sampleColor: standardSampleColor
     };
   }
 
@@ -145,27 +147,25 @@ document.addEventListener('DOMContentLoaded', function() {
       intraRingStaggerMs: 1,
       totalDurationMs: 1000,
 
-      plan(cells) {
-        const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
-        const depths = cells.map(([x, y]) => {
-          let borderSides = 0;
-          for (const dir of DIRECTIONS) {
-            const nx = x + dir.x, ny = y + dir.y;
-            if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT || !cellSet.has(ny * GRID_WIDTH + nx)) {
-              borderSides++;
-            }
-          }
-          return borderSides;
-        });
-        cells.forEach((c, i) => c.push(depths[i]));
-        cells.sort((a, b) => a[2] - b[2]);
-      },
+      plan() {},
 
       buildTransitions(cells, fromColor, toColor, baseStart) {
+        const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
+        const ringDepth = (x, y) => DIRECTIONS.reduce((count, dir) => {
+          const nx = x + dir.x, ny = y + dir.y;
+          if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT || !cellSet.has(ny * GRID_WIDTH + nx)) {
+            return count + 1;
+          }
+          return count;
+        }, 0);
+        const ordered = cells
+          .map(([x, y]) => [x, y, ringDepth(x, y)])
+          .sort((a, b) => a[2] - b[2]);
+
         const transitions = new Map();
         let lastStart = baseStart;
-        for (let i = 0; i < cells.length; i++) {
-          const [x, y, depth] = cells[i];
+        for (let i = 0; i < ordered.length; i++) {
+          const [x, y, depth] = ordered[i];
           const start = baseStart + depth * this.ringStaggerMs + i * this.intraRingStaggerMs;
           if (start > lastStart) lastStart = start;
           transitions.set(y * GRID_WIDTH + x, { start, fromColor, toColor, durationMs: this.cellDurationMs });
@@ -173,9 +173,7 @@ document.addEventListener('DOMContentLoaded', function() {
         return { transitions, totalMs: Math.min((lastStart - baseStart) + this.cellDurationMs, this.totalDurationMs) };
       },
 
-      sampleColor(transition, now) {
-        return lerpColor(transition.fromColor, transition.toColor, progress(transition, now));
-      }
+      sampleColor: standardSampleColor
     };
   }
 
@@ -186,11 +184,7 @@ document.addEventListener('DOMContentLoaded', function() {
       plan() {},
 
       buildTransitions(cells, fromColor, toColor, baseStart) {
-        const transitions = new Map();
-        for (const [x, y] of cells) {
-          transitions.set(y * GRID_WIDTH + x, { start: baseStart, fromColor, toColor, durationMs: this.cellDurationMs });
-        }
-        return { transitions, totalMs: this.cellDurationMs };
+        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, this.cellDurationMs);
       },
 
       sampleColor(transition, now) {
@@ -218,14 +212,17 @@ document.addEventListener('DOMContentLoaded', function() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function init() {
+  function resetState() {
     stepCounter = 0;
     isGameWon = false;
     document.body.classList.remove("win-animation");
     cellTransitions = null;
     pendingSpill = null;
     activeSpill = false;
+  }
 
+  function init() {
+    resetState();
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
         const color = COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -240,13 +237,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function restart() {
-    stepCounter = 0;
-    isGameWon = false;
-    document.body.classList.remove("win-animation");
-    cellTransitions = null;
-    pendingSpill = null;
-    activeSpill = false;
-
+    resetState();
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
         table[i][j] = startTable[i][j];
@@ -264,13 +255,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
-        const key = i * GRID_WIDTH + j;
-        const transition = cellTransitions && cellTransitions.get(key);
-        if (transition) {
-          ctx.fillStyle = currentAnimation.sampleColor(transition, now);
-        } else {
-          ctx.fillStyle = getCSSColor(table[i][j]);
-        }
+        const transition = cellTransitions && cellTransitions.get(i * GRID_WIDTH + j);
+        ctx.fillStyle = transition
+          ? currentAnimation.sampleColor(transition, now)
+          : getCSSColor(table[i][j]);
         ctx.fillRect(j * cellWidth, i * cellHeight, cellWidth, cellHeight);
       }
     }
@@ -295,8 +283,7 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
-    const fromColor = table[0][0];
-    if (fromColor === toColor) {
+    if (table[0][0] === toColor) {
       return;
     }
 
@@ -372,19 +359,16 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function commitSpill(cells, toColor) {
-    for (let i = 0; i < cells.length; i++) {
-      const [x, y] = cells[i];
+    for (const [x, y] of cells) {
       table[y][x] = toColor;
     }
-    setupHighDPICanvas();
     draw();
     updateStepCounter();
 
     if (pendingSpill && !isGameWon && !isReady()) {
       const next = pendingSpill;
       pendingSpill = null;
-      const fromColor = table[0][0];
-      if (fromColor !== next.toColor) {
+      if (table[0][0] !== next.toColor) {
         stepCounter++;
         startAnimatedSpill(next.toColor);
         return;
@@ -422,8 +406,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function handleColorClick(e) {
-    const color = e.currentTarget.dataset.color;
-    spill(color);
+    spill(e.currentTarget.dataset.color);
   }
 
   function handleResize() {
@@ -448,9 +431,8 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function bindEvents() {
-    colorButtons.forEach(btn => {
+    colorButtons.forEach((btn) => {
       btn.addEventListener("click", handleColorClick);
-      btn.addEventListener("touchstart", () => {}, { passive: true });
     });
 
     restartBtn.addEventListener("click", restart);
