@@ -170,15 +170,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
       buildTransitions(cells, fromColor, toColor, baseStart) {
         const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
-        const ringDepth = (x, y) => DIRECTIONS.reduce((count, dir) => {
-          const nx = x + dir.x, ny = y + dir.y;
-          if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT || !cellSet.has(ny * GRID_WIDTH + nx)) {
-            return count + 1;
+        const getCentroid = () => {
+          let sumX = 0, sumY = 0;
+          for (const [x, y] of cells) {
+            sumX += x;
+            sumY += y;
           }
-          return count;
-        }, 0);
+          return { cx: sumX / cells.length, cy: sumY / cells.length };
+        };
+        
+        const distToCenter = (x, y, center) => Math.sqrt((x - center.cx) ** 2 + (y - center.cy) ** 2);
+        
+        const centroid = getCentroid();
         const ordered = cells
-          .map(([x, y]) => [x, y, ringDepth(x, y)])
+          .map(([x, y]) => [x, y, distToCenter(x, y, centroid)])
           .sort((a, b) => a[2] - b[2]);
 
         const transitions = new Map();
