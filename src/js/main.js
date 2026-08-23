@@ -329,7 +329,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function drawReady() {
     const fontSize = Math.min(canvasDisplayWidth, canvasDisplayHeight) / 10;
     ctx.font = `${fontSize}px Arial`;
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text-primary").trim();
+    ctx.fillStyle = "#1a1a2e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Well done!", canvasDisplayWidth / 2, canvasDisplayHeight / 2);
