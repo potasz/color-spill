@@ -146,6 +146,17 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
+  function createBasePopAnimation(config = {}) {
+    const cellDurationMs = config.cellDurationMs || POP_CONFIG.cellDurationMs;
+    return {
+      plan() {},
+      buildTransitions(cells, fromColor, toColor, baseStart) {
+        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, cellDurationMs);
+      },
+      sampleColor: standardSampleColor
+    };
+  }
+
   function createBorderPulseAnimation() {
     return {
       cellDurationMs: 180,
@@ -205,22 +216,12 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function createPopAnimation() {
-    return {
-      cellDurationMs: POP_CONFIG.cellDurationMs,
-
-      plan() {},
-
-      buildTransitions(cells, fromColor, toColor, baseStart) {
-        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, this.cellDurationMs);
-      },
-
-      sampleColor: standardSampleColor,
-
-      sampleScale(transition, now) {
-        const t = progress(transition, now);
-        return 1 + POP_CONFIG.amplitude * Math.sin(Math.PI * t);
-      }
+    const base = createBasePopAnimation();
+    base.sampleScale = function(transition, now) {
+      const t = progress(transition, now);
+      return 1 + POP_CONFIG.amplitude * Math.sin(Math.PI * t);
     };
+    return base;
   }
 
   function setupHighDPICanvas() {
