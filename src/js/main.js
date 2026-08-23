@@ -48,6 +48,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const colorRgbCache = new Map();
   const cssCache = new Map();
 
+  let CELL_CENTERS = null;
+
   function colorToRgb(name) {
     const cached = colorRgbCache.get(name);
     if (cached) return cached;
@@ -233,6 +235,16 @@ document.addEventListener('DOMContentLoaded', function() {
     cellWidth = canvasDisplayWidth / GRID_WIDTH;
     cellHeight = canvasDisplayHeight / GRID_HEIGHT;
 
+    CELL_CENTERS = new Array(GRID_HEIGHT * GRID_WIDTH);
+    for (let i = 0; i < CELL_CENTERS.length; i++) {
+      const x = Math.floor(i / GRID_WIDTH);
+      const y = i % GRID_WIDTH;
+      CELL_CENTERS[i] = {
+        cx: (y + 0.5) * cellWidth,
+        cy: (x + 0.5) * cellHeight
+      };
+    }
+
     canvas.width = canvasDisplayWidth * dpr;
     canvas.height = canvasDisplayHeight * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -281,17 +293,26 @@ document.addEventListener('DOMContentLoaded', function() {
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
-        const transition = cellTransitions && cellTransitions.get(i * GRID_WIDTH + j);
+        const key = i * GRID_WIDTH + j;
+        const transition = cellTransitions && cellTransitions.get(key);
+        
         ctx.fillStyle = transition
           ? currentAnimation.sampleColor(transition, now)
           : getCSSColor(table[i][j]);
-        const scale = transition && currentAnimation.sampleScale
-          ? currentAnimation.sampleScale(transition, now)
-          : 1;
+
+        const cx = CELL_CENTERS[key].cx;
+        const cy = CELL_CENTERS[key].cy;
+        
+        let scale = 1;
+        if (transition && currentAnimation.sampleScale) {
+          const calculatedScale = currentAnimation.sampleScale(transition, now);
+          if (calculatedScale !== 1) {
+            scale = calculatedScale;
+          }
+        }
+
         const w = cellWidth * scale;
         const h = cellHeight * scale;
-        const cx = (j + 0.5) * cellWidth;
-        const cy = (i + 0.5) * cellHeight;
         ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
       }
     }
