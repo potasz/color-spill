@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function() {
     ripple: createRippleAnimation,
     border: createBorderPulseAnimation,
     flash: createFlashAnimation,
+    pop: createPopAnimation,
     off: createOffAnimation
   };
   let currentAnimation = createBorderPulseAnimation();
@@ -198,6 +199,25 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
+  function createPopAnimation() {
+    return {
+      cellDurationMs: 300,
+
+      plan() {},
+
+      buildTransitions(cells, fromColor, toColor, baseStart) {
+        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, this.cellDurationMs);
+      },
+
+      sampleColor: standardSampleColor,
+
+      sampleScale(transition, now) {
+        const t = progress(transition, now);
+        return 1 + 0.35 * Math.sin(Math.PI * t);
+      }
+    };
+  }
+
   function setupHighDPICanvas() {
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
@@ -259,7 +279,14 @@ document.addEventListener('DOMContentLoaded', function() {
         ctx.fillStyle = transition
           ? currentAnimation.sampleColor(transition, now)
           : getCSSColor(table[i][j]);
-        ctx.fillRect(j * cellWidth, i * cellHeight, cellWidth, cellHeight);
+        const scale = transition && currentAnimation.sampleScale
+          ? currentAnimation.sampleScale(transition, now)
+          : 1;
+        const w = cellWidth * scale;
+        const h = cellHeight * scale;
+        const cx = (j + 0.5) * cellWidth;
+        const cy = (i + 0.5) * cellHeight;
+        ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
       }
     }
   }

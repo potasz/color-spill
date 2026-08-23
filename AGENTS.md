@@ -4,12 +4,13 @@
 Simple static HTML/JavaScript "flood fill" color game. No build system, no dependencies, no tests.
 
 ## Run / Develop
-Open `index.html` directly in a browser. No server required.
+Open `src/index.html` directly in a browser. No server required.
 
 ## Structure
-- `index.html` - Main entry point, contains inline CSS and game UI
-- `js/main.js` - Game logic (flood fill algorithm, canvas rendering)
-- `css/`, `js/` - Bootstrap assets (vendored, not managed by package manager)
+- `src/index.html` - Main entry point, contains the game UI
+- `src/js/main.js` - Game logic (flood fill algorithm, canvas rendering)
+- `src/js/theme.js` - Light/dark theme handling
+- `src/css/style.css` - Styles, incl. `--color-*` variables and win animation
 
 ## Key Implementation Notes
 - Game state: 20x20 grid (`table` array), 6 colors
