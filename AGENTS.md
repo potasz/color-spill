@@ -14,7 +14,7 @@ Open `src/index.html` directly in a browser. No server required.
 
 ## Key Implementation Notes
 - Game state: 20x20 grid (`table` array), 6 colors
-- Flood fill uses recursive `doSpill()` from top-left (0,0)
+- Flood fill uses iterative `collectSpill()` with stack from top-left (0,0)
 - Win condition: `isReady()` checks if all cells match top-left color
 - Canvas rendering in `draw()` - 300x300px, 15px per cell
 
