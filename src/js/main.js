@@ -3,6 +3,11 @@ document.addEventListener('DOMContentLoaded', function() {
   const GRID_WIDTH = 20;
   const GRID_HEIGHT = 20;
 
+  const POP_CONFIG = {
+    amplitude: 0.35,
+    cellDurationMs: 300
+  };
+
   const DIRECTIONS = [
     { x: 0, y: 1 },
     { x: 1, y: 0 },
@@ -201,7 +206,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function createPopAnimation() {
     return {
-      cellDurationMs: 300,
+      cellDurationMs: POP_CONFIG.cellDurationMs,
 
       plan() {},
 
@@ -213,7 +218,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       sampleScale(transition, now) {
         const t = progress(transition, now);
-        return 1 + 0.35 * Math.sin(Math.PI * t);
+        return 1 + POP_CONFIG.amplitude * Math.sin(Math.PI * t);
       }
     };
   }
