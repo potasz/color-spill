@@ -158,18 +158,19 @@ document.addEventListener('DOMContentLoaded', function() {
       sampleColor: standardSampleColor
     };
   }
-
   function createBorderPulseAnimation() {
+    const CELL_DURATION_MS = 180;
+    const BASE_RING_STAGGER_MS = 50;
+    const MAX_TOTAL_DURATION_MS = 800;
+    
     return {
-      cellDurationMs: 180,
-      ringStaggerMs: 70,
-      intraRingStaggerMs: 1,
-      totalDurationMs: 1000,
+      cellDurationMs: CELL_DURATION_MS,
 
       plan() {},
 
       buildTransitions(cells, fromColor, toColor, baseStart) {
         const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
+        
         const getCentroid = () => {
           let sumX = 0, sumY = 0;
           for (const [x, y] of cells) {
@@ -186,15 +187,17 @@ document.addEventListener('DOMContentLoaded', function() {
           .map(([x, y]) => [x, y, distToCenter(x, y, centroid)])
           .sort((a, b) => a[2] - b[2]);
 
+        const scaledStaggerMs = BASE_RING_STAGGER_MS * (40 / cells.length);
+        
         const transitions = new Map();
         let lastStart = baseStart;
         for (let i = 0; i < ordered.length; i++) {
           const [x, y, depth] = ordered[i];
-          const start = baseStart + depth * this.ringStaggerMs + i * this.intraRingStaggerMs;
+          const start = baseStart + depth * scaledStaggerMs + i * 1;
           if (start > lastStart) lastStart = start;
           transitions.set(y * GRID_WIDTH + x, { start, fromColor, toColor, durationMs: this.cellDurationMs });
         }
-        return { transitions, totalMs: Math.min((lastStart - baseStart) + this.cellDurationMs, this.totalDurationMs) };
+        return { transitions, totalMs: Math.min((lastStart - baseStart) + CELL_DURATION_MS, MAX_TOTAL_DURATION_MS) };
       },
 
       sampleColor: standardSampleColor
