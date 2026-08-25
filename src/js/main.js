@@ -471,6 +471,18 @@ document.addEventListener('DOMContentLoaded', function() {
     spill(e.currentTarget.dataset.color);
   }
 
+  function handleRestartClick() {
+    if (window.confirm("Restart this game? Your current progress will be lost.")) {
+      restart();
+    }
+  }
+
+  function handleNewGameClick() {
+    if (window.confirm("Start a new game? Your current progress will be lost.")) {
+      init();
+    }
+  }
+
   function handleResize() {
     setupHighDPICanvas();
     draw();
@@ -497,8 +509,8 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.addEventListener("click", handleColorClick);
     });
 
-    restartBtn.addEventListener("click", restart);
-    newGameBtn.addEventListener("click", init);
+    restartBtn.addEventListener("click", handleRestartClick);
+    newGameBtn.addEventListener("click", handleNewGameClick);
 
     animationOptions.forEach((btn) => {
       btn.addEventListener("click", handleAnimationClick);
