@@ -52,10 +52,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
   let CELL_CENTERS = null;
 
+  function getCssVariable(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
   function colorToRgb(name) {
     const cached = colorRgbCache.get(name);
     if (cached) return cached;
-    const hex = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+    const hex = getCssVariable(`--color-${name}`);
     const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
     const rgb = m
       ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]
@@ -67,7 +71,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function getCSSColor(name) {
     const cached = cssCache.get(name);
     if (cached !== undefined) return cached;
-    const value = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
+    const value = getCssVariable(`--color-${name}`);
     cssCache.set(name, value);
     return value;
   }
@@ -103,7 +107,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function buildStaggeredTransitions(cells, fromColor, toColor, baseStart, staggerMs, durationMs) {
     const transitions = new Map();
-    const lastStart = baseStart + Math.max(0, cells.length - 1) * staggerMs;
     for (let i = 0; i < cells.length; i++) {
       const [x, y] = cells[i];
       transitions.set(y * GRID_WIDTH + x, {
@@ -113,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function() {
         durationMs
       });
     }
-    return { transitions, totalMs: (lastStart - baseStart) + durationMs };
+    return { transitions, totalMs: Math.max(0, cells.length - 1) * staggerMs + durationMs };
   }
 
   function createRippleAnimation() {
@@ -133,14 +136,8 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
-  function setAnimation(name) {
-    const factory = animationFactories[name] || createRippleAnimation;
-    currentAnimation = factory();
-  }
-
   function createOffAnimation() {
     return {
-      plan() {},
       buildTransitions() {
         return { transitions: new Map(), totalMs: 0 };
       },
@@ -150,16 +147,6 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
-  function createBasePopAnimation(config = {}) {
-    const cellDurationMs = config.cellDurationMs || POP_CONFIG.cellDurationMs;
-    return {
-      plan() {},
-      buildTransitions(cells, fromColor, toColor, baseStart) {
-        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, cellDurationMs);
-      },
-      sampleColor: standardSampleColor
-    };
-  }
   function createBorderPulseAnimation() {
     const CELL_DURATION_MS = 180;
     const BASE_RING_STAGGER_MS = 50;
@@ -168,30 +155,23 @@ document.addEventListener('DOMContentLoaded', function() {
     return {
       cellDurationMs: CELL_DURATION_MS,
 
-      plan() {},
-
       buildTransitions(cells, fromColor, toColor, baseStart) {
-        const getCentroid = () => {
-          let sumX = 0, sumY = 0;
-          for (const [x, y] of cells) {
-            sumX += x;
-            sumY += y;
-          }
-          return { cx: sumX / cells.length, cy: sumY / cells.length };
-        };
-        
-        const distToCenter = (x, y, center) => Math.sqrt((x - center.cx) ** 2 + (y - center.cy) ** 2);
-        
-        const centroid = getCentroid();
+        let sumX = 0, sumY = 0;
+        for (const [x, y] of cells) {
+          sumX += x;
+          sumY += y;
+        }
+        const cx = sumX / cells.length;
+        const cy = sumY / cells.length;
         const ordered = cells
-          .map(([x, y]) => [x, y, distToCenter(x, y, centroid)])
+          .map(([x, y]) => [x, y, Math.hypot(x - cx, y - cy)])
           .sort((a, b) => a[2] - b[2]);
 
         const scaledStaggerMs = BASE_RING_STAGGER_MS * (40 / cells.length);
         
         // Scale all start offsets so the last cell's full duration fits
         // within the cap, instead of truncating transitions mid-flight.
-        const offsets = ordered.map(([, , depth], i) => depth * scaledStaggerMs + i * 1);
+        const offsets = ordered.map(([, , distance], i) => distance * scaledStaggerMs + i * 1);
         const maxOffset = offsets.length ? Math.max(...offsets) : 0;
         const scale = maxOffset + CELL_DURATION_MS > MAX_TOTAL_DURATION_MS
           ? MAX_TOTAL_DURATION_MS / (maxOffset + CELL_DURATION_MS)
@@ -216,8 +196,6 @@ document.addEventListener('DOMContentLoaded', function() {
     return {
       cellDurationMs: 360,
 
-      plan() {},
-
       buildTransitions(cells, fromColor, toColor, baseStart) {
         return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, this.cellDurationMs);
       },
@@ -234,12 +212,16 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function createPopAnimation() {
-    const base = createBasePopAnimation();
-    base.sampleScale = function(transition, now) {
-      const t = progress(transition, now);
-      return 1 + POP_CONFIG.amplitude * Math.sin(Math.PI * t);
+    return {
+      buildTransitions(cells, fromColor, toColor, baseStart) {
+        return buildStaggeredTransitions(cells, fromColor, toColor, baseStart, 0, POP_CONFIG.cellDurationMs);
+      },
+      sampleColor: standardSampleColor,
+      sampleScale(transition, now) {
+        const t = progress(transition, now);
+        return 1 + POP_CONFIG.amplitude * Math.sin(Math.PI * t);
+      }
     };
-    return base;
   }
 
   function setupHighDPICanvas() {
@@ -253,11 +235,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     CELL_CENTERS = new Array(GRID_HEIGHT * GRID_WIDTH);
     for (let i = 0; i < CELL_CENTERS.length; i++) {
-      const x = Math.floor(i / GRID_WIDTH);
-      const y = i % GRID_WIDTH;
+      const row = Math.floor(i / GRID_WIDTH);
+      const col = i % GRID_WIDTH;
       CELL_CENTERS[i] = {
-        cx: (y + 0.5) * cellWidth,
-        cy: (x + 0.5) * cellHeight
+        cx: (col + 0.5) * cellWidth,
+        cy: (row + 0.5) * cellHeight
       };
     }
 
@@ -278,6 +260,12 @@ document.addEventListener('DOMContentLoaded', function() {
     spillGeneration++;
   }
 
+  function refreshBoard() {
+    setupHighDPICanvas();
+    draw();
+    updateStepCounter();
+  }
+
   function init() {
     resetState();
     for (let i = 0; i < GRID_HEIGHT; i++) {
@@ -288,9 +276,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
-    setupHighDPICanvas();
-    draw();
-    updateStepCounter();
+    refreshBoard();
   }
 
   function restart() {
@@ -301,20 +287,18 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
-    setupHighDPICanvas();
-    draw();
-    updateStepCounter();
+    refreshBoard();
   }
 
   function draw() {
     ctx.clearRect(0, 0, canvasDisplayWidth, canvasDisplayHeight);
     const now = performance.now();
+    const animation = activeAnimation || currentAnimation;
 
     for (let i = 0; i < GRID_HEIGHT; i++) {
       for (let j = 0; j < GRID_WIDTH; j++) {
         const key = i * GRID_WIDTH + j;
         const transition = cellTransitions && cellTransitions.get(key);
-        const animation = activeAnimation || currentAnimation;
 
         ctx.fillStyle = transition
           ? animation.sampleColor(transition, now)
@@ -322,13 +306,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const cx = CELL_CENTERS[key].cx;
         const cy = CELL_CENTERS[key].cy;
-        
+
         let scale = 1;
         if (transition && animation.sampleScale) {
-          const calculatedScale = animation.sampleScale(transition, now);
-          if (calculatedScale !== 1) {
-            scale = calculatedScale;
-          }
+          scale = animation.sampleScale(transition, now);
         }
 
         const w = cellWidth * scale;
@@ -341,7 +322,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function drawReady() {
     const fontSize = Math.min(canvasDisplayWidth, canvasDisplayHeight) / 10;
     ctx.font = `${fontSize}px Arial`;
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || "#1a1a2e";
+    ctx.fillStyle = getCssVariable('--text-primary') || "#1a1a2e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Well done!", canvasDisplayWidth / 2, canvasDisplayHeight / 2);
@@ -375,7 +356,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // animation setting or restarting mid-spill must not affect it.
     const animation = currentAnimation;
     const generation = spillGeneration;
-    animation.plan(cells);
+    animation.plan?.(cells);
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       commitSpill(cells, toColor);
@@ -420,8 +401,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (visited[key]) continue;
       visited[key] = 1;
       cells.push([x, y]);
-      for (let i = 0; i < DIRECTIONS.length; i++) {
-        const dir = DIRECTIONS[i];
+      for (const dir of DIRECTIONS) {
         const nx = x + dir.x;
         const ny = y + dir.y;
         if (nx >= 0 && nx < GRID_WIDTH && ny >= 0 && ny < GRID_HEIGHT && table[ny][nx] === fromColor) {
@@ -433,7 +413,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function finishAnimatedSpill(cells, toColor, generation) {
-    if (generation !== undefined && generation !== spillGeneration) return;
+    if (generation !== spillGeneration) return;
     cellTransitions = null;
     activeAnimation = null;
     activeSpill = false;
@@ -514,7 +494,8 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function selectAnimation(name) {
-    setAnimation(name);
+    const factory = animationFactories[name] || createRippleAnimation;
+    currentAnimation = factory();
     animationOptions.forEach((btn) => {
       const isActive = btn.dataset.animation === name;
       btn.setAttribute("aria-checked", isActive ? "true" : "false");
