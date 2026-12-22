@@ -31,6 +31,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let cellTransitions = null;
   let pendingSpill = null;
   let activeSpill = false;
+  let activeAnimation = null;
+  let spillGeneration = 0;
 
   const canvas = document.getElementById("myCanvas");
   const ctx = canvas.getContext("2d");
@@ -169,8 +171,6 @@ document.addEventListener('DOMContentLoaded', function() {
       plan() {},
 
       buildTransitions(cells, fromColor, toColor, baseStart) {
-        const cellSet = new Set(cells.map(([x, y]) => y * GRID_WIDTH + x));
-        
         const getCentroid = () => {
           let sumX = 0, sumY = 0;
           for (const [x, y] of cells) {
@@ -189,11 +189,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const scaledStaggerMs = BASE_RING_STAGGER_MS * (40 / cells.length);
         
+        // Scale all start offsets so the last cell's full duration fits
+        // within the cap, instead of truncating transitions mid-flight.
+        const offsets = ordered.map(([, , depth], i) => depth * scaledStaggerMs + i * 1);
+        const maxOffset = offsets.length ? Math.max(...offsets) : 0;
+        const scale = maxOffset + CELL_DURATION_MS > MAX_TOTAL_DURATION_MS
+          ? MAX_TOTAL_DURATION_MS / (maxOffset + CELL_DURATION_MS)
+          : 1;
+
         const transitions = new Map();
         let lastStart = baseStart;
         for (let i = 0; i < ordered.length; i++) {
-          const [x, y, depth] = ordered[i];
-          const start = baseStart + depth * scaledStaggerMs + i * 1;
+          const [x, y] = ordered[i];
+          const start = baseStart + offsets[i] * scale;
           if (start > lastStart) lastStart = start;
           transitions.set(y * GRID_WIDTH + x, { start, fromColor, toColor, durationMs: this.cellDurationMs });
         }
@@ -265,6 +273,9 @@ document.addEventListener('DOMContentLoaded', function() {
     cellTransitions = null;
     pendingSpill = null;
     activeSpill = false;
+    activeAnimation = null;
+    // Invalidate any rAF loop still running from a previous game.
+    spillGeneration++;
   }
 
   function init() {
@@ -303,17 +314,18 @@ document.addEventListener('DOMContentLoaded', function() {
       for (let j = 0; j < GRID_WIDTH; j++) {
         const key = i * GRID_WIDTH + j;
         const transition = cellTransitions && cellTransitions.get(key);
-        
+        const animation = activeAnimation || currentAnimation;
+
         ctx.fillStyle = transition
-          ? currentAnimation.sampleColor(transition, now)
+          ? animation.sampleColor(transition, now)
           : getCSSColor(table[i][j]);
 
         const cx = CELL_CENTERS[key].cx;
         const cy = CELL_CENTERS[key].cy;
         
         let scale = 1;
-        if (transition && currentAnimation.sampleScale) {
-          const calculatedScale = currentAnimation.sampleScale(transition, now);
+        if (transition && animation.sampleScale) {
+          const calculatedScale = animation.sampleScale(transition, now);
           if (calculatedScale !== 1) {
             scale = calculatedScale;
           }
@@ -329,7 +341,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function drawReady() {
     const fontSize = Math.min(canvasDisplayWidth, canvasDisplayHeight) / 10;
     ctx.font = `${fontSize}px Arial`;
-    ctx.fillStyle = "#1a1a2e";
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || "#1a1a2e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Well done!", canvasDisplayWidth / 2, canvasDisplayHeight / 2);
@@ -359,7 +371,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (cells.length === 0) {
       return;
     }
-    currentAnimation.plan(cells);
+    // Capture the animation and generation for this spill: changing the
+    // animation setting or restarting mid-spill must not affect it.
+    const animation = currentAnimation;
+    const generation = spillGeneration;
+    animation.plan(cells);
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       commitSpill(cells, toColor);
@@ -367,21 +383,23 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     activeSpill = true;
+    activeAnimation = animation;
     const baseStart = performance.now();
-    const { transitions, totalMs } = currentAnimation.buildTransitions(cells, fromColor, toColor, baseStart);
+    const { transitions, totalMs } = animation.buildTransitions(cells, fromColor, toColor, baseStart);
     cellTransitions = transitions;
 
     if (totalMs === 0) {
-      finishAnimatedSpill(cells, toColor);
+      finishAnimatedSpill(cells, toColor, generation);
       return;
     }
 
     function frame(now) {
+      if (generation !== spillGeneration) return;
       draw();
       if (now - baseStart < totalMs) {
         requestAnimationFrame(frame);
       } else {
-        finishAnimatedSpill(cells, toColor);
+        finishAnimatedSpill(cells, toColor, generation);
       }
     }
 
@@ -414,8 +432,10 @@ document.addEventListener('DOMContentLoaded', function() {
     return cells;
   }
 
-  function finishAnimatedSpill(cells, toColor) {
+  function finishAnimatedSpill(cells, toColor, generation) {
+    if (generation !== undefined && generation !== spillGeneration) return;
     cellTransitions = null;
+    activeAnimation = null;
     activeSpill = false;
     commitSpill(cells, toColor);
   }
@@ -436,6 +456,8 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
     }
+    // Don't leave a queued spill behind on a win (or a no-op queued color).
+    pendingSpill = null;
 
     if (isReady()) {
       isGameWon = true;
