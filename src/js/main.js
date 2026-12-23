@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let activeSpill = false;
   let activeAnimation = null;
   let spillGeneration = 0;
+  let confirmResolver = null;
+  let confirmReturnFocus = null;
 
   const canvas = document.getElementById("myCanvas");
   const ctx = canvas.getContext("2d");
@@ -41,6 +43,10 @@ document.addEventListener('DOMContentLoaded', function() {
   const restartBtn = document.getElementById("restartBtn");
   const newGameBtn = document.getElementById("newGameBtn");
   const animationOptions = document.querySelectorAll(".animation-option");
+  const confirmBackdrop = document.getElementById("confirmBackdrop");
+  const confirmMessage = document.getElementById("confirmMessage");
+  const confirmCancelBtn = document.getElementById("confirmCancelBtn");
+  const confirmOkBtn = document.getElementById("confirmOkBtn");
 
   let canvasDisplayWidth = 0;
   let canvasDisplayHeight = 0;
@@ -251,6 +257,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function resetState() {
     stepCounter = 0;
     isGameWon = false;
+    setPaletteEnabled(true);
     document.body.classList.remove("win-animation");
     cellTransitions = null;
     pendingSpill = null;
@@ -441,6 +448,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (isReady()) {
       isGameWon = true;
+      setPaletteEnabled(false);
       drawReady();
       triggerWinAnimation();
     }
@@ -462,6 +470,12 @@ document.addEventListener('DOMContentLoaded', function() {
     stepCounterEl.textContent = stepCounter;
   }
 
+  function setPaletteEnabled(enabled) {
+    colorButtons.forEach((btn) => {
+      btn.disabled = !enabled;
+    });
+  }
+
   function triggerWinAnimation() {
     document.body.classList.add("win-animation");
     setTimeout(() => {
@@ -473,14 +487,48 @@ document.addEventListener('DOMContentLoaded', function() {
     spill(e.currentTarget.dataset.color);
   }
 
-  function handleRestartClick() {
-    if (window.confirm("Restart this game? Your current progress will be lost.")) {
+  function resolveConfirm(value) {
+    if (!confirmResolver) return;
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    confirmBackdrop.classList.remove("visible");
+    confirmBackdrop.setAttribute("aria-hidden", "true");
+    const returnFocus = confirmReturnFocus;
+    confirmReturnFocus = null;
+    if (returnFocus) returnFocus.focus();
+    resolve(value);
+  }
+
+  function showConfirm(message, confirmLabel) {
+    // If a dialog is already open, cancel it before showing the new one.
+    if (confirmResolver) resolveConfirm(false);
+    confirmMessage.textContent = message;
+    confirmOkBtn.textContent = confirmLabel;
+    confirmReturnFocus = document.activeElement;
+    confirmBackdrop.classList.add("visible");
+    confirmBackdrop.setAttribute("aria-hidden", "false");
+    confirmCancelBtn.focus();
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+    });
+  }
+
+  async function handleRestartClick() {
+    if (stepCounter === 0 || isGameWon) {
+      restart();
+      return;
+    }
+    if (await showConfirm("Restart this game? Your current progress will be lost.", "Restart")) {
       restart();
     }
   }
 
-  function handleNewGameClick() {
-    if (window.confirm("Start a new game? Your current progress will be lost.")) {
+  async function handleNewGameClick() {
+    if (stepCounter === 0 || isGameWon) {
+      init();
+      return;
+    }
+    if (await showConfirm("Start a new game? Your current progress will be lost.", "New Game")) {
       init();
     }
   }
@@ -517,6 +565,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     animationOptions.forEach((btn) => {
       btn.addEventListener("click", handleAnimationClick);
+    });
+
+    confirmOkBtn.addEventListener("click", () => resolveConfirm(true));
+    confirmCancelBtn.addEventListener("click", () => resolveConfirm(false));
+    confirmBackdrop.addEventListener("click", (e) => {
+      if (e.target === confirmBackdrop) resolveConfirm(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && confirmResolver) resolveConfirm(false);
     });
 
     window.addEventListener("resize", handleResize);

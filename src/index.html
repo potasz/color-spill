@@ -7,6 +7,16 @@
   <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <title>Color Spill</title>
+  <script>
+    // Set the theme before first paint to avoid a light/dark flash.
+    // Mirrors the logic in js/theme.js; theme.js re-applies it on load.
+    try {
+      var auto = localStorage.getItem('color-spill-theme-auto') === 'true';
+      var stored = localStorage.getItem('color-spill-theme');
+      var system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', auto ? system : (stored || system));
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -92,6 +102,17 @@
       </fieldset>
     </div>
   </aside>
+
+  <div class="confirm-backdrop" id="confirmBackdrop" aria-hidden="true">
+    <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p id="confirmMessage"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
+        <button class="btn btn-primary" id="confirmOkBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
 
   <script src="js/theme.js"></script>
   <script src="js/main.js"></script>
