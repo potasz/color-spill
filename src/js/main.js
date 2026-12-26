@@ -2,8 +2,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const COLORS = ["red", "green", "blue", "yellow", "purple", "turquoise"];
   const DIFFICULTIES = {
     easy: { width: 10, height: 10, colorCount: 4, moves: 14 },
-    medium: { width: 15, height: 15, colorCount: 5, moves: 20 },
-    hard: { width: 20, height: 20, colorCount: 6, moves: 28 }
+    medium: { width: 15, height: 15, colorCount: 5, moves: 28 },
+    hard: { width: 20, height: 20, colorCount: 6, moves: 44 }
   };
   const DEFAULT_DIFFICULTY = "medium";
   const DIFFICULTY_STORAGE_KEY = "color-spill-difficulty";

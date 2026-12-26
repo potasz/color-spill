@@ -27,7 +27,7 @@ Add `src/js/board.js`, loaded before `main.js` in `index.html`. Exposes `window.
 
 Parameterise `main.js`:
 
-- `DIFFICULTIES` config: Easy 10×10 / 4 colours / 14 moves, Medium 15×15 / 5 / 20, Hard 20×20 / 6 / 28.
+- `DIFFICULTIES` config: Easy 10×10 / 4 colours / 14 moves, Medium 15×15 / 5, Hard 20×20 / 6 (move counts tuned in Phase 3: Medium 28, Hard 44).
 - Replace fixed `GRID_WIDTH`/`GRID_HEIGHT`/`COLORS` references with live `gridWidth`/`gridHeight`/`activeColors`; `table`/`startTable` re-allocated on difficulty change.
 - `init()` calls `generateBoard()` instead of filling cells randomly; `restart()` unchanged.
 - Palette hides buttons outside the active colour subset (first *K* of `COLORS`).
@@ -42,6 +42,25 @@ Parameterise `main.js`:
 
 - Throwaway Node script (not shipped): generate ~200 boards per level, report region fraction, distinct colours, and greedy-solve length; tune `moves`/region cap to hit the agreed targets, then playtest a few boards per level.
 - Commit only the tuned constants (if any change from Phase 1 starting values).
+
+### Calibrated result (200 seeded boards per level)
+
+The reverse step turned out to need care: recoloring the whole top-left
+region is a no-op from a solved board, so generation *splits* the region
+(recolors a proper connected subregion, never merging with a layer of the
+same colour on its boundary). With that fixed, final constants are:
+
+| Level | Grid / colours / moves | Greedy avg (median) | In target |
+|---|---|---|---|
+| Easy | 10×10 / 4 / 14 | 9.6 (10) | 194/200 |
+| Medium | 15×15 / 5 / 28 | 15.4 (15) | 170/200 |
+| Hard | 20×20 / 6 / 44 | 21.2 (21) | 83/200 |
+
+Hard's greedy median sits one move below the 22 lower bound and saturates
+regardless of `moves` (the region collapses to one cell after ~31 splits),
+but the Easy → Medium → Hard progression (10 / 15 / 21) is clear, so the
+constants are accepted as-is. All boards verified: replaying the returned
+reverse history solves 100/100 sampled boards per level.
 
 ## Verification
 
