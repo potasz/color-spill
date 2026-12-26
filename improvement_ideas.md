@@ -14,7 +14,7 @@
 
 ## Worth doing next
 
-- **Best score per difficulty** — You already track steps; storing the best result and showing it on the win screen gives a reason to replay. A move budget/par would add a goal beyond "finish."
+- [x] **Best score per difficulty** — Done: fewest-steps best stored per difficulty in `localStorage` (`color-spill-best-<difficulty>`), shown next to the step counter when one exists, and flagged as “New best!” on the win screen. (A move budget/par was not added.)
 - **Keyboard shortcuts** — `1`–`6` for colors, `R` restart, `N` new game, `U` undo. The palette is already real `<button>`s, so this is straightforward.
 - [x] **Better board generation** — Done (different approach than proposed): boards are filled uniformly at random and rejection-sampled until a greedy-solve estimate falls in the difficulty's range (Easy 10–14, Medium 20–26, Hard 36–45 moves). Reverse flood-fill generation was tried first but capped out at a Hard greedy median of ~21; see `difficulty-plan.md`.
 - **Announce the win** — The step counter has `aria-live`, but "Well done!" is only drawn on the canvas, so screen readers miss it.

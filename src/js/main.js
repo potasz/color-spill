@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   let stepCounter = 0;
   let isGameWon = false;
+  let wonWithNewBest = false;
   let cellTransitions = null;
   let pendingSpill = null;
   let activeSpill = false;
@@ -44,6 +45,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const canvas = document.getElementById("myCanvas");
   const ctx = canvas.getContext("2d");
   const stepCounterEl = document.getElementById("stepCounter");
+  const bestWrapEl = document.getElementById("bestWrap");
+  const bestScoreEl = document.getElementById("bestScore");
   const colorButtons = document.querySelectorAll(".color-btn");
   const restartBtn = document.getElementById("restartBtn");
   const newGameBtn = document.getElementById("newGameBtn");
@@ -263,6 +266,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function resetState() {
     stepCounter = 0;
     isGameWon = false;
+    wonWithNewBest = false;
     setPaletteEnabled(true);
     document.body.classList.remove("win-animation");
     cellTransitions = null;
@@ -277,6 +281,7 @@ document.addEventListener('DOMContentLoaded', function() {
     setupHighDPICanvas();
     draw();
     updateStepCounter();
+    updateBestDisplay();
   }
 
   function updatePaletteVisibility() {
@@ -362,6 +367,10 @@ document.addEventListener('DOMContentLoaded', function() {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Well done!", canvasDisplayWidth / 2, canvasDisplayHeight / 2);
+    if (wonWithNewBest) {
+      ctx.font = `${fontSize * 0.55}px Arial`;
+      ctx.fillText("New best!", canvasDisplayWidth / 2, canvasDisplayHeight / 2 + fontSize * 0.85);
+    }
   }
 
   function spill(toColor) {
@@ -460,7 +469,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (isReady()) {
       isGameWon = true;
+      wonWithNewBest = recordBest();
       setPaletteEnabled(false);
+      updateBestDisplay();
       drawReady();
       triggerWinAnimation();
     }
@@ -480,6 +491,38 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function updateStepCounter() {
     stepCounterEl.textContent = stepCounter;
+  }
+
+  function bestStorageKey() {
+    return `color-spill-best-${currentDifficulty}`;
+  }
+
+  function getBest() {
+    try {
+      const stored = parseInt(localStorage.getItem(bestStorageKey()), 10);
+      return Number.isFinite(stored) && stored >= 0 ? stored : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Save the current win as the best for this difficulty if it beats
+  // the stored one (or none is stored). Returns whether it's a new best.
+  function recordBest() {
+    const previous = getBest();
+    if (previous !== null && stepCounter >= previous) return false;
+    try {
+      localStorage.setItem(bestStorageKey(), String(stepCounter));
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+
+  function updateBestDisplay() {
+    const best = getBest();
+    bestWrapEl.hidden = best === null;
+    if (best !== null) bestScoreEl.textContent = best;
   }
 
   function setPaletteEnabled(enabled) {
