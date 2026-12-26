@@ -1,19 +1,22 @@
 document.addEventListener('DOMContentLoaded', function() {
   const COLORS = ["red", "green", "blue", "yellow", "purple", "turquoise"];
-  const GRID_WIDTH = 20;
-  const GRID_HEIGHT = 20;
+  const DIFFICULTIES = {
+    easy: { width: 10, height: 10, colorCount: 4, moves: 14 },
+    medium: { width: 15, height: 15, colorCount: 5, moves: 20 },
+    hard: { width: 20, height: 20, colorCount: 6, moves: 28 }
+  };
+  const DEFAULT_DIFFICULTY = "medium";
+  let currentDifficulty = DEFAULT_DIFFICULTY;
+  let gridWidth = DIFFICULTIES[DEFAULT_DIFFICULTY].width;
+  let gridHeight = DIFFICULTIES[DEFAULT_DIFFICULTY].height;
+  let activeColors = COLORS.slice(0, DIFFICULTIES[DEFAULT_DIFFICULTY].colorCount);
+  let table;
+  let startTable;
 
   const POP_CONFIG = {
     amplitude: 0.35,
     cellDurationMs: 300
   };
-
-  const DIRECTIONS = [
-    { x: 0, y: 1 },
-    { x: 1, y: 0 },
-    { x: 0, y: -1 },
-    { x: -1, y: 0 }
-  ];
 
   const animationFactories = {
     ripple: createRippleAnimation,
@@ -24,8 +27,6 @@ document.addEventListener('DOMContentLoaded', function() {
   };
   let currentAnimation = createBorderPulseAnimation();
 
-  const table = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH));
-  const startTable = Array(GRID_HEIGHT).fill(0).map(() => Array(GRID_WIDTH));
   let stepCounter = 0;
   let isGameWon = false;
   let cellTransitions = null;
@@ -115,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const transitions = new Map();
     for (let i = 0; i < cells.length; i++) {
       const [x, y] = cells[i];
-      transitions.set(y * GRID_WIDTH + x, {
+      transitions.set(y * gridWidth + x, {
         start: baseStart + i * staggerMs,
         fromColor,
         toColor,
@@ -189,7 +190,7 @@ document.addEventListener('DOMContentLoaded', function() {
           const [x, y] = ordered[i];
           const start = baseStart + offsets[i] * scale;
           if (start > lastStart) lastStart = start;
-          transitions.set(y * GRID_WIDTH + x, { start, fromColor, toColor, durationMs: this.cellDurationMs });
+          transitions.set(y * gridWidth + x, { start, fromColor, toColor, durationMs: this.cellDurationMs });
         }
         return { transitions, totalMs: Math.min((lastStart - baseStart) + CELL_DURATION_MS, MAX_TOTAL_DURATION_MS) };
       },
@@ -236,13 +237,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     canvasDisplayWidth = rect.width;
     canvasDisplayHeight = rect.height;
-    cellWidth = canvasDisplayWidth / GRID_WIDTH;
-    cellHeight = canvasDisplayHeight / GRID_HEIGHT;
+    cellWidth = canvasDisplayWidth / gridWidth;
+    cellHeight = canvasDisplayHeight / gridHeight;
 
-    CELL_CENTERS = new Array(GRID_HEIGHT * GRID_WIDTH);
+    CELL_CENTERS = new Array(gridHeight * gridWidth);
     for (let i = 0; i < CELL_CENTERS.length; i++) {
-      const row = Math.floor(i / GRID_WIDTH);
-      const col = i % GRID_WIDTH;
+      const row = Math.floor(i / gridWidth);
+      const col = i % gridWidth;
       CELL_CENTERS[i] = {
         cx: (col + 0.5) * cellWidth,
         cy: (row + 0.5) * cellHeight
@@ -273,13 +274,35 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStepCounter();
   }
 
+  function updatePaletteVisibility() {
+    colorButtons.forEach((btn) => {
+      btn.hidden = !activeColors.includes(btn.dataset.color);
+    });
+  }
+
+  function setDifficulty(name) {
+    const config = DIFFICULTIES[name] || DIFFICULTIES[DEFAULT_DIFFICULTY];
+    currentDifficulty = DIFFICULTIES[name] ? name : DEFAULT_DIFFICULTY;
+    gridWidth = config.width;
+    gridHeight = config.height;
+    activeColors = COLORS.slice(0, config.colorCount);
+    table = Array(gridHeight).fill(0).map(() => Array(gridWidth));
+    startTable = Array(gridHeight).fill(0).map(() => Array(gridWidth));
+    updatePaletteVisibility();
+  }
+
   function init() {
     resetState();
-    for (let i = 0; i < GRID_HEIGHT; i++) {
-      for (let j = 0; j < GRID_WIDTH; j++) {
-        const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-        table[i][j] = color;
-        startTable[i][j] = color;
+    const { board } = ColorSpillBoard.generateBoard({
+      width: gridWidth,
+      height: gridHeight,
+      colors: activeColors,
+      moves: DIFFICULTIES[currentDifficulty].moves
+    });
+    for (let i = 0; i < gridHeight; i++) {
+      for (let j = 0; j < gridWidth; j++) {
+        table[i][j] = board[i][j];
+        startTable[i][j] = board[i][j];
       }
     }
 
@@ -288,8 +311,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function restart() {
     resetState();
-    for (let i = 0; i < GRID_HEIGHT; i++) {
-      for (let j = 0; j < GRID_WIDTH; j++) {
+    for (let i = 0; i < gridHeight; i++) {
+      for (let j = 0; j < gridWidth; j++) {
         table[i][j] = startTable[i][j];
       }
     }
@@ -302,9 +325,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const now = performance.now();
     const animation = activeAnimation || currentAnimation;
 
-    for (let i = 0; i < GRID_HEIGHT; i++) {
-      for (let j = 0; j < GRID_WIDTH; j++) {
-        const key = i * GRID_WIDTH + j;
+    for (let i = 0; i < gridHeight; i++) {
+      for (let j = 0; j < gridWidth; j++) {
+        const key = i * gridWidth + j;
         const transition = cellTransitions && cellTransitions.get(key);
 
         ctx.fillStyle = transition
@@ -399,24 +422,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function collectSpill(fromColor) {
-    const cells = [];
-    const visited = new Uint8Array(GRID_WIDTH * GRID_HEIGHT);
-    const stack = [[0, 0]];
-    while (stack.length > 0) {
-      const [x, y] = stack.pop();
-      const key = y * GRID_WIDTH + x;
-      if (visited[key]) continue;
-      visited[key] = 1;
-      cells.push([x, y]);
-      for (const dir of DIRECTIONS) {
-        const nx = x + dir.x;
-        const ny = y + dir.y;
-        if (nx >= 0 && nx < GRID_WIDTH && ny >= 0 && ny < GRID_HEIGHT && table[ny][nx] === fromColor) {
-          stack.push([nx, ny]);
-        }
-      }
-    }
-    return cells;
+    return ColorSpillBoard.floodRegion(table, gridWidth, gridHeight, fromColor);
   }
 
   function finishAnimatedSpill(cells, toColor, generation) {
@@ -456,8 +462,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function isReady() {
     const start = table[0][0];
-    for (let i = 0; i < GRID_HEIGHT; i++) {
-      for (let j = 0; j < GRID_WIDTH; j++) {
+    for (let i = 0; i < gridHeight; i++) {
+      for (let j = 0; j < gridWidth; j++) {
         if (table[i][j] !== start) {
           return false;
         }
@@ -582,6 +588,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
+  setDifficulty(DEFAULT_DIFFICULTY);
   bindEvents();
   init();
 });

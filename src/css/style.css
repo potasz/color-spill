@@ -299,6 +299,10 @@ body {
 .color-btn[data-color="purple"] { background-color: var(--color-purple); }
 .color-btn[data-color="turquoise"] { background-color: var(--color-turquoise); }
 
+.color-btn[hidden] {
+  display: none;
+}
+
 .actions {
   display: flex;
   flex-direction: column;
