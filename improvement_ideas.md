@@ -6,7 +6,7 @@
 
 1. **Undo** — A wrong spill can cost several moves, and there's currently no way back. Store a snapshot (or just the changed cells + previous color) per move; this is the single biggest quality-of-life gap.
 
-2. **Difficulty levels** — Everything is fixed at 20×20 / 6 colors (`src/js/main.js:3-4`). Easy (10×10, 4 colors), Medium (15×15, 5), Hard (20×20, 6) would make it replayable for different players.
+2. [x] **Difficulty levels** — Done: visible Easy (10×10, 4 colors) / Medium (15×15, 5, default) / Hard (20×20, 6) selector above the board, persisted in `localStorage`.
 
 3. **Persist more state** — Theme is saved to `localStorage`, but the animation choice is not, and refreshing loses the current board entirely. Saving the board + step count (and animation) on every move is cheap and prevents frustration. Once progress is stored, a restart warning makes sense again: restarting would discard the saved in-progress game (it only needs skipping at step 0 or after a win, where there's nothing to lose).
 
@@ -16,7 +16,7 @@
 
 - **Best score per difficulty** — You already track steps; storing the best result and showing it on the win screen gives a reason to replay. A move budget/par would add a goal beyond "finish."
 - **Keyboard shortcuts** — `1`–`6` for colors, `R` restart, `N` new game, `U` undo. The palette is already real `<button>`s, so this is straightforward.
-- **Better board generation** — Boards are currently uniform random per cell (`src/js/main.js:271-276`), which produces wildly varying difficulty. Generating by reverse flood-fill (start solved, apply *N* random spills) guarantees a solution of at most *N* moves and lets difficulty actually mean something.
+- [x] **Better board generation** — Done (different approach than proposed): boards are filled uniformly at random and rejection-sampled until a greedy-solve estimate falls in the difficulty's range (Easy 10–14, Medium 20–26, Hard 36–45 moves). Reverse flood-fill generation was tried first but capped out at a Hard greedy median of ~21; see `difficulty-plan.md`.
 - **Announce the win** — The step counter has `aria-live`, but "Well done!" is only drawn on the canvas, so screen readers miss it.
 
 ## Minor polish
