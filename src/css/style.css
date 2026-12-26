@@ -185,6 +185,49 @@ body {
   margin: 0 auto;
 }
 
+.difficulty-toggle {
+  display: flex;
+  gap: var(--space-xs);
+  width: 100%;
+  max-width: var(--max-content-width);
+  padding: var(--space-xs);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+}
+
+.difficulty-option {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-full);
+  padding: var(--space-sm) var(--space-md);
+  min-height: var(--touch-target-sm);
+  flex: 1;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.difficulty-option:hover {
+  color: var(--text-primary);
+}
+
+.difficulty-option:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.difficulty-option[aria-checked="true"] {
+  background-color: var(--text-primary);
+  color: var(--text-inverse);
+}
+
 .game-card {
   background-color: var(--bg-surface);
   border-radius: var(--radius-lg);

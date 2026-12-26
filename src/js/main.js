@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', function() {
     hard: { width: 20, height: 20, colorCount: 6, moves: 28 }
   };
   const DEFAULT_DIFFICULTY = "medium";
+  const DIFFICULTY_STORAGE_KEY = "color-spill-difficulty";
   let currentDifficulty = DEFAULT_DIFFICULTY;
   let gridWidth = DIFFICULTIES[DEFAULT_DIFFICULTY].width;
   let gridHeight = DIFFICULTIES[DEFAULT_DIFFICULTY].height;
@@ -44,6 +45,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const restartBtn = document.getElementById("restartBtn");
   const newGameBtn = document.getElementById("newGameBtn");
   const animationOptions = document.querySelectorAll(".animation-option");
+  const difficultyOptions = document.querySelectorAll(".difficulty-option");
   const confirmBackdrop = document.getElementById("confirmBackdrop");
   const confirmMessage = document.getElementById("confirmMessage");
   const confirmCancelBtn = document.getElementById("confirmCancelBtn");
@@ -561,6 +563,46 @@ document.addEventListener('DOMContentLoaded', function() {
     selectAnimation(e.currentTarget.dataset.animation);
   }
 
+  function readSavedDifficulty() {
+    try {
+      const saved = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+      return DIFFICULTIES[saved] ? saved : DEFAULT_DIFFICULTY;
+    } catch (e) {
+      return DEFAULT_DIFFICULTY;
+    }
+  }
+
+  function syncDifficultyOptions() {
+    difficultyOptions.forEach((btn) => {
+      const isActive = btn.dataset.difficulty === currentDifficulty;
+      btn.setAttribute("aria-checked", isActive ? "true" : "false");
+      btn.tabIndex = isActive ? 0 : -1;
+    });
+  }
+
+  function selectDifficulty(name) {
+    setDifficulty(name);
+    try {
+      localStorage.setItem(DIFFICULTY_STORAGE_KEY, currentDifficulty);
+    } catch (e) {}
+    syncDifficultyOptions();
+  }
+
+  async function handleDifficultyClick(e) {
+    const name = e.currentTarget.dataset.difficulty;
+    if (name === currentDifficulty || !DIFFICULTIES[name]) return;
+    const label = name.charAt(0).toUpperCase() + name.slice(1);
+    if (stepCounter === 0 || isGameWon) {
+      selectDifficulty(name);
+      init();
+      return;
+    }
+    if (await showConfirm(`Switch to ${label}? Your current progress will be lost.`, "Switch")) {
+      selectDifficulty(name);
+      init();
+    }
+  }
+
   function bindEvents() {
     colorButtons.forEach((btn) => {
       btn.addEventListener("click", handleColorClick);
@@ -571,6 +613,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     animationOptions.forEach((btn) => {
       btn.addEventListener("click", handleAnimationClick);
+    });
+
+    difficultyOptions.forEach((btn) => {
+      btn.addEventListener("click", handleDifficultyClick);
     });
 
     confirmOkBtn.addEventListener("click", () => resolveConfirm(true));
@@ -588,7 +634,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  setDifficulty(DEFAULT_DIFFICULTY);
+  selectDifficulty(readSavedDifficulty());
   bindEvents();
   init();
 });

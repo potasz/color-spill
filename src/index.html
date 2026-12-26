@@ -31,6 +31,12 @@
   </header>
 
   <main class="main">
+    <div class="difficulty-toggle" role="radiogroup" aria-label="Select difficulty">
+      <button class="difficulty-option" data-difficulty="easy" role="radio" aria-checked="false" tabindex="-1">Easy</button>
+      <button class="difficulty-option" data-difficulty="medium" role="radio" aria-checked="true" tabindex="0">Medium</button>
+      <button class="difficulty-option" data-difficulty="hard" role="radio" aria-checked="false" tabindex="-1">Hard</button>
+    </div>
+
     <div class="game-card">
       <canvas id="myCanvas" aria-label="Game board"></canvas>
       <div class="step-counter" aria-live="polite">
