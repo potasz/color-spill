@@ -62,6 +62,22 @@ but the Easy → Medium → Hard progression (10 / 15 / 21) is clear, so the
 constants are accepted as-is. All boards verified: replaying the returned
 reverse history solves 100/100 sampled boards per level.
 
+## Revision: rejection sampling instead of reverse generation
+
+Hard at a greedy median of 21 felt too easy, and further parameter
+experiments (gentler shrinkage, interior-only subregions, rim/bite peels)
+confirmed the nested-layer generator caps out around there: the region
+collapses to one cell after ~31 splits, and greedy play skips layers
+whenever a colour repeats on the boundary. Uniform-random boards, by
+contrast, already score greedy medians of Easy 12 / Medium 23 / Hard 37 —
+and any board is solvable, since picking a neighbour's colour always
+grows the region. So generation switched to rejection sampling:
+fill uniformly at random, accept the first board whose
+`estimateGreedyMoves` falls in the difficulty's range. Final ranges:
+Easy 10–14, Medium 20–26, Hard 36–45 (200/200 boards per level in range,
+medians 12 / 23 / 38, ~1.5 attempts per board). The `moves` parameter
+and reverse-history guarantee were dropped in favour of this estimate.
+
 ## Verification
 
 - Node unit checks: replaying `solution` always ends uniform; dimensions, palette membership, non-uniformity, region bounds.

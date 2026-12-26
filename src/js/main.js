@@ -1,9 +1,12 @@
 document.addEventListener('DOMContentLoaded', function() {
   const COLORS = ["red", "green", "blue", "yellow", "purple", "turquoise"];
+  // minGreedy/maxGreedy: target range for the greedy difficulty
+  // estimate (see estimateGreedyMoves in board.js). Calibrated so
+  // accepted boards land at roughly Easy 12, Medium 23, Hard 38 moves.
   const DIFFICULTIES = {
-    easy: { width: 10, height: 10, colorCount: 4, moves: 14 },
-    medium: { width: 15, height: 15, colorCount: 5, moves: 28 },
-    hard: { width: 20, height: 20, colorCount: 6, moves: 44 }
+    easy: { width: 10, height: 10, colorCount: 4, minGreedy: 10, maxGreedy: 14 },
+    medium: { width: 15, height: 15, colorCount: 5, minGreedy: 20, maxGreedy: 26 },
+    hard: { width: 20, height: 20, colorCount: 6, minGreedy: 36, maxGreedy: 45 }
   };
   const DEFAULT_DIFFICULTY = "medium";
   const DIFFICULTY_STORAGE_KEY = "color-spill-difficulty";
@@ -299,7 +302,8 @@ document.addEventListener('DOMContentLoaded', function() {
       width: gridWidth,
       height: gridHeight,
       colors: activeColors,
-      moves: DIFFICULTIES[currentDifficulty].moves
+      minGreedy: DIFFICULTIES[currentDifficulty].minGreedy,
+      maxGreedy: DIFFICULTIES[currentDifficulty].maxGreedy
     });
     for (let i = 0; i < gridHeight; i++) {
       for (let j = 0; j < gridWidth; j++) {
