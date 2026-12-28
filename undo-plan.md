@@ -74,8 +74,10 @@ In `src/js/main.js`:
   cursor), mirroring the existing `.color-btn:disabled` treatment.
 - `bindEvents()`: wire `undoBtnEl` to `undo()`.
 
-No changes to `src/js/board.js` or `src/js/theme.js` — `recolorRegion`
-and `floodRegion` already cover what undo needs. No history cap in v1:
+`src/js/board.js` needed one line: `recolorRegion` was already a pure
+helper but not exported, so it was added to `ColorSpillBoard` (undo and
+`estimateGreedyMoves` now share it). `src/js/theme.js` is untouched.
+No history cap in v1:
 even a long game stores at most a few hundred small arrays.
 
 ## Verification

@@ -4,7 +4,7 @@
 
 ## Highest-value improvements
 
-1. **Undo** — A wrong spill can cost several moves, and there's currently no way back. Store a snapshot (or just the changed cells + previous color) per move; this is the single biggest quality-of-life gap.
+1. [x] **Undo** — Done: delta history (`{ cells, fromColor, toColor }`) recorded in `commitSpill()`, Undo button restores the region and decrements the step counter; blocked while a spill animates, allowed after a win (stored best is kept), cleared on init/restart/difficulty switch. (No redo, no reverse animation, not persisted — see `undo-plan.md`.)
 
 2. [x] **Difficulty levels** — Done: visible Easy (10×10, 4 colors) / Medium (15×15, 5, default) / Hard (20×20, 6) selector above the board, persisted in `localStorage`.
 

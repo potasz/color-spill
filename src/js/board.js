@@ -103,7 +103,7 @@
     return { board: lastBoard };
   }
 
-  const ColorSpillBoard = { floodRegion, generateBoard, estimateGreedyMoves, mulberry32 };
+  const ColorSpillBoard = { floodRegion, recolorRegion, generateBoard, estimateGreedyMoves, mulberry32 };
 
   if (typeof window !== "undefined") {
     window.ColorSpillBoard = ColorSpillBoard;

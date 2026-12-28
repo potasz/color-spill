@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', function() {
   let stepCounter = 0;
   let isGameWon = false;
   let wonWithNewBest = false;
+  let undoHistory = [];
   let cellTransitions = null;
   let pendingSpill = null;
   let activeSpill = false;
@@ -50,6 +51,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const colorButtons = document.querySelectorAll(".color-btn");
   const restartBtn = document.getElementById("restartBtn");
   const newGameBtn = document.getElementById("newGameBtn");
+  const undoBtnEl = document.getElementById("undoBtn");
   const animationOptions = document.querySelectorAll(".animation-option");
   const difficultyOptions = document.querySelectorAll(".difficulty-option");
   const confirmBackdrop = document.getElementById("confirmBackdrop");
@@ -267,12 +269,14 @@ document.addEventListener('DOMContentLoaded', function() {
     stepCounter = 0;
     isGameWon = false;
     wonWithNewBest = false;
+    undoHistory = [];
     setPaletteEnabled(true);
     document.body.classList.remove("win-animation");
     cellTransitions = null;
     pendingSpill = null;
     activeSpill = false;
     activeAnimation = null;
+    updateUndoButton();
     // Invalidate any rAF loop still running from a previous game.
     spillGeneration++;
   }
@@ -404,18 +408,19 @@ document.addEventListener('DOMContentLoaded', function() {
     animation.plan?.(cells);
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      commitSpill(cells, toColor);
+      commitSpill(cells, fromColor, toColor);
       return;
     }
 
     activeSpill = true;
     activeAnimation = animation;
+    updateUndoButton();
     const baseStart = performance.now();
     const { transitions, totalMs } = animation.buildTransitions(cells, fromColor, toColor, baseStart);
     cellTransitions = transitions;
 
     if (totalMs === 0) {
-      finishAnimatedSpill(cells, toColor, generation);
+      finishAnimatedSpill(cells, fromColor, toColor, generation);
       return;
     }
 
@@ -425,7 +430,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (now - baseStart < totalMs) {
         requestAnimationFrame(frame);
       } else {
-        finishAnimatedSpill(cells, toColor, generation);
+        finishAnimatedSpill(cells, fromColor, toColor, generation);
       }
     }
 
@@ -440,20 +445,24 @@ document.addEventListener('DOMContentLoaded', function() {
     return ColorSpillBoard.floodRegion(table, gridWidth, gridHeight, fromColor);
   }
 
-  function finishAnimatedSpill(cells, toColor, generation) {
+  function finishAnimatedSpill(cells, fromColor, toColor, generation) {
     if (generation !== spillGeneration) return;
     cellTransitions = null;
     activeAnimation = null;
     activeSpill = false;
-    commitSpill(cells, toColor);
+    commitSpill(cells, fromColor, toColor);
   }
 
-  function commitSpill(cells, toColor) {
+  function commitSpill(cells, fromColor, toColor) {
+    // Record before recoloring: every cell in the spill went from
+    // fromColor to toColor, so this delta is enough to undo it.
+    undoHistory.push({ cells, fromColor, toColor });
     for (const [x, y] of cells) {
       table[y][x] = toColor;
     }
     draw();
     updateStepCounter();
+    updateUndoButton();
 
     if (pendingSpill && !isGameWon && !isReady()) {
       const next = pendingSpill;
@@ -491,6 +500,28 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function updateStepCounter() {
     stepCounterEl.textContent = stepCounter;
+  }
+
+  function updateUndoButton() {
+    undoBtnEl.disabled = undoHistory.length === 0 || activeSpill;
+  }
+
+  function undo() {
+    if (activeSpill || undoHistory.length === 0) {
+      return;
+    }
+    const move = undoHistory.pop();
+    ColorSpillBoard.recolorRegion(table, move.cells, move.fromColor);
+    stepCounter = Math.max(0, stepCounter - 1);
+    // Undoing the winning move un-wins the game; the stored best stays,
+    // since that win did happen.
+    isGameWon = false;
+    wonWithNewBest = false;
+    document.body.classList.remove("win-animation");
+    setPaletteEnabled(true);
+    draw();
+    updateStepCounter();
+    updateUndoButton();
   }
 
   function bestStorageKey() {
@@ -657,6 +688,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     restartBtn.addEventListener("click", handleRestartClick);
     newGameBtn.addEventListener("click", handleNewGameClick);
+    undoBtnEl.addEventListener("click", undo);
 
     animationOptions.forEach((btn) => {
       btn.addEventListener("click", handleAnimationClick);
