@@ -10,6 +10,10 @@ document.addEventListener('DOMContentLoaded', function() {
   };
   const DEFAULT_DIFFICULTY = "medium";
   const DIFFICULTY_STORAGE_KEY = "color-spill-difficulty";
+  const SAVE_KEY = "color-spill-save";
+  const SAVE_VERSION = 1;
+  const ANIMATION_STORAGE_KEY = "color-spill-animation";
+  const DEFAULT_ANIMATION = "border";
   let currentDifficulty = DEFAULT_DIFFICULTY;
   let gridWidth = DIFFICULTIES[DEFAULT_DIFFICULTY].width;
   let gridHeight = DIFFICULTIES[DEFAULT_DIFFICULTY].height;
@@ -30,6 +34,7 @@ document.addEventListener('DOMContentLoaded', function() {
     off: createOffAnimation
   };
   let currentAnimation = createBorderPulseAnimation();
+  let currentAnimationName = DEFAULT_ANIMATION;
 
   let stepCounter = 0;
   let isGameWon = false;
@@ -265,11 +270,11 @@ document.addEventListener('DOMContentLoaded', function() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function resetState() {
-    stepCounter = 0;
+  // Transient (per-frame / UI) state only: does not touch stepCounter
+  // or undoHistory, so restoreGame() can reuse it after loading them.
+  function resetTransientState() {
     isGameWon = false;
     wonWithNewBest = false;
-    undoHistory = [];
     setPaletteEnabled(true);
     document.body.classList.remove("win-animation");
     cellTransitions = null;
@@ -279,6 +284,12 @@ document.addEventListener('DOMContentLoaded', function() {
     updateUndoButton();
     // Invalidate any rAF loop still running from a previous game.
     spillGeneration++;
+  }
+
+  function resetState() {
+    stepCounter = 0;
+    undoHistory = [];
+    resetTransientState();
   }
 
   function refreshBoard() {
@@ -322,6 +333,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     refreshBoard();
+    saveGame();
   }
 
   function restart() {
@@ -332,6 +344,20 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
+    refreshBoard();
+    saveGame();
+  }
+
+  function restoreGame(saved) {
+    for (let i = 0; i < gridHeight; i++) {
+      for (let j = 0; j < gridWidth; j++) {
+        table[i][j] = saved.table[i][j];
+        startTable[i][j] = saved.startTable[i][j];
+      }
+    }
+    stepCounter = saved.stepCounter;
+    undoHistory = saved.undoHistory;
+    resetTransientState();
     refreshBoard();
   }
 
@@ -463,6 +489,9 @@ document.addEventListener('DOMContentLoaded', function() {
     draw();
     updateStepCounter();
     updateUndoButton();
+    // Save the committed state before draining pendingSpill: the drain
+    // increments stepCounter for a spill that hasn't committed yet.
+    saveGame();
 
     if (pendingSpill && !isGameWon && !isReady()) {
       const next = pendingSpill;
@@ -477,6 +506,8 @@ document.addEventListener('DOMContentLoaded', function() {
     pendingSpill = null;
 
     if (isReady()) {
+      // A won board has nothing to resume; the stored best is the record.
+      clearSavedGame();
       isGameWon = true;
       wonWithNewBest = recordBest();
       setPaletteEnabled(false);
@@ -522,6 +553,7 @@ document.addEventListener('DOMContentLoaded', function() {
     draw();
     updateStepCounter();
     updateUndoButton();
+    saveGame();
   }
 
   function bestStorageKey() {
@@ -628,13 +660,90 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function selectAnimation(name) {
-    const factory = animationFactories[name] || createRippleAnimation;
-    currentAnimation = factory();
+    const resolvedName = animationFactories[name] ? name : "ripple";
+    currentAnimation = animationFactories[resolvedName]();
+    currentAnimationName = resolvedName;
+    try {
+      localStorage.setItem(ANIMATION_STORAGE_KEY, resolvedName);
+    } catch (e) {}
     animationOptions.forEach((btn) => {
-      const isActive = btn.dataset.animation === name;
+      const isActive = btn.dataset.animation === resolvedName;
       btn.setAttribute("aria-checked", isActive ? "true" : "false");
       btn.tabIndex = isActive ? 0 : -1;
     });
+  }
+
+  function readSavedAnimation() {
+    try {
+      const saved = localStorage.getItem(ANIMATION_STORAGE_KEY);
+      return animationFactories[saved] ? saved : DEFAULT_ANIMATION;
+    } catch (e) {
+      return DEFAULT_ANIMATION;
+    }
+  }
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        version: SAVE_VERSION,
+        difficulty: currentDifficulty,
+        table,
+        startTable,
+        stepCounter,
+        undoHistory
+      }));
+    } catch (e) {}
+  }
+
+  function clearSavedGame() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch (e) {}
+  }
+
+  function isValidBoard(board, config, activeColors) {
+    return Array.isArray(board) && board.length === config.height && board.every((row) =>
+      Array.isArray(row) && row.length === config.width &&
+      row.every((cell) => activeColors.includes(cell)));
+  }
+
+  function isValidHistoryEntry(entry, config, activeColors) {
+    return !!entry && Array.isArray(entry.cells) && entry.cells.length > 0 &&
+      entry.cells.every((cell) =>
+        Array.isArray(cell) && cell.length === 2 &&
+        Number.isInteger(cell[0]) && Number.isInteger(cell[1]) &&
+        cell[0] >= 0 && cell[0] < config.width &&
+        cell[1] >= 0 && cell[1] < config.height) &&
+      activeColors.includes(entry.fromColor) &&
+      activeColors.includes(entry.toColor) &&
+      entry.fromColor !== entry.toColor;
+  }
+
+  function readSavedGame() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (!parsed || parsed.version !== SAVE_VERSION) return null;
+      const config = DIFFICULTIES[parsed.difficulty];
+      if (!config) return null;
+      const activeColors = COLORS.slice(0, config.colorCount);
+      if (!isValidBoard(parsed.table, config, activeColors) ||
+          !isValidBoard(parsed.startTable, config, activeColors)) {
+        return null;
+      }
+      if (!Number.isInteger(parsed.stepCounter) || parsed.stepCounter < 0) return null;
+      if (!Array.isArray(parsed.undoHistory)) return null;
+      return {
+        difficulty: parsed.difficulty,
+        table: parsed.table,
+        startTable: parsed.startTable,
+        stepCounter: parsed.stepCounter,
+        // A malformed history entry is dropped, not fatal to the board.
+        undoHistory: parsed.undoHistory.filter((entry) =>
+          isValidHistoryEntry(entry, config, activeColors))
+      };
+    } catch (e) {
+      return null;
+    }
   }
 
   function handleAnimationClick(e) {
@@ -713,7 +822,17 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  selectDifficulty(readSavedDifficulty());
   bindEvents();
-  init();
+  selectAnimation(readSavedAnimation());
+  const savedGame = readSavedGame();
+  if (savedGame) {
+    // setDifficulty + sync, not selectDifficulty: don't rewrite the
+    // difficulty key for a game that may use a different difficulty.
+    setDifficulty(savedGame.difficulty);
+    syncDifficultyOptions();
+    restoreGame(savedGame);
+  } else {
+    selectDifficulty(readSavedDifficulty());
+    init();
+  }
 });
