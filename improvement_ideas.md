@@ -8,7 +8,7 @@
 
 2. [x] **Difficulty levels** — Done: visible Easy (10×10, 4 colors) / Medium (15×15, 5, default) / Hard (20×20, 6) selector above the board, persisted in `localStorage`.
 
-3. **Persist more state** — Theme is saved to `localStorage`, but the animation choice is not, and refreshing loses the current board entirely. Saving the board + step count (and animation) on every move is cheap and prevents frustration. Once progress is stored, a restart warning makes sense again: restarting would discard the saved in-progress game (it only needs skipping at step 0 or after a win, where there's nothing to lose).
+3. [x] **Persist more state** — Done: animation choice saved in `localStorage` (`color-spill-animation`); in-progress game saved as versioned JSON under `color-spill-save` (`{ version, difficulty, table, startTable, stepCounter, undoHistory }`) on every commit/undo/init/restart and restored (validated) on load; cleared on a win. Restart/new-game/difficulty confirms already skip at step 0 or after a win and only discard on confirmation. (See `persist-plan.md`.)
 
 4. **Current-color affordance** — Clicking the color that already matches the top-left region silently does nothing. Disable/dim that palette button (and update it after each spill) so players always know the active color.
 
