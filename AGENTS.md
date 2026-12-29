@@ -1,24 +1,104 @@
 # Color Spill - Agent Instructions
 
 ## Project Overview
-Simple static HTML/JavaScript "flood fill" color game. No build system, no dependencies, no tests.
+
+Static HTML/JavaScript flood-fill puzzle game. Pick a color and the
+connected region growing from the top-left corner recolors; the goal is
+to make the whole board one color in as few moves as possible.
+
+No build system, no dependencies, no tests, no backend.
 
 ## Run / Develop
-Open `src/index.html` directly in a browser. No server required.
+
+Open `src/index.html` directly in a browser — no server required.
+Script load order in `index.html`: `js/theme.js`, then `js/board.js`,
+then `js/main.js`. Plain classic scripts (no modules, no `fetch()`),
+so it also works from `file://` or any static host.
+
+Optional local server (e.g. for phone testing over Wi-Fi):
+
+```bash
+cd src && python3 -m http.server 8000
+```
 
 ## Structure
-- `src/index.html` - Main entry point, contains the game UI
-- `src/js/main.js` - Game logic (flood fill algorithm, canvas rendering)
-- `src/js/theme.js` - Light/dark theme handling
-- `src/css/style.css` - Styles, incl. `--color-*` variables and win animation
 
-## Key Implementation Notes
-- Game state: 20x20 grid (`table` array), 6 colors
-- Flood fill uses iterative `collectSpill()` with stack from top-left (0,0)
-- Win condition: `isReady()` checks if all cells match top-left color
-- Canvas rendering in `draw()` - 300x300px, 15px per cell
+- `src/index.html` — UI markup: difficulty selector, canvas, color
+  palette, actions, settings panel, in-page confirm dialog. Inline
+  `<head>` script applies the saved/system theme before first paint.
+- `src/css/style.css` — All styles, `--color-*` palette variables,
+  light/dark (`[data-theme]`), responsive breakpoints, win animation,
+  `prefers-reduced-motion` handling.
+- `src/js/board.js` — Pure, DOM-free board logic. Exposes
+  `window.ColorSpillBoard` (plus a `module.exports` guard). See below.
+- `src/js/main.js` — Game state, spill/undo/win logic, canvas rendering
+  and animations, persistence, and all UI event wiring.
+- `src/js/theme.js` — Settings panel and light/dark theme handling.
+
+## Game Model
+
+Difficulties are configured in `DIFFICULTIES` in `main.js`:
+
+| Difficulty | Grid | Colors | Greedy-estimate range |
+|---|---|---|---|
+| Easy | 10×10 | 4 | 10–14 moves |
+| Medium (default) | 15×15 | 5 | 20–26 moves |
+| Hard | 20×20 | 6 | 36–45 moves |
+
+Colors are strings (`red`, `green`, `blue`, `yellow`, `purple`,
+`turquoise`); each difficulty uses the first *K* of that list and the
+palette hides the rest. The board is `table[row][col]` (plus
+`startTable` for Restart). Win condition: `isReady()` — every cell
+equals `table[0][0]`.
+
+## Board Generation (`board.js`)
+
+`generateBoard()` fills cells uniformly at random and rejection-samples
+until `estimateGreedyMoves()` — repeatedly spilling the color that
+expands the top-left region most — lands in the difficulty's range.
+Any board is solvable, so no reverse construction is needed. Helpers:
+`floodRegion(board, width, height, fromColor)` (iterative stack from
+`(0, 0)`), `recolorRegion()`, and seeded `mulberry32()` RNG.
+
+## Spill Pipeline (`main.js`)
+
+`spill()` → `startAnimatedSpill()` → `finishAnimatedSpill()` →
+`commitSpill()`. `commitSpill()` is the single choke point: it records
+undo history, recolors, saves the game, drains a queued `pendingSpill`,
+and checks the win. Spills clicked mid-animation queue as one
+`pendingSpill`. `spillGeneration` cancels stale `requestAnimationFrame`
+loops when a restart/difficulty change happens mid-animation.
+`prefers-reduced-motion` commits instantly. Animations are factories
+(`ripple`, `border` — default, `flash`, `pop`, `off`) producing
+per-cell transitions; the canvas is sized HiDPI-aware from
+`getBoundingClientRect()` on load, resize, and orientation change.
+
+## Undo & Persistence
+
+Undo is delta history, recorded only in `commitSpill()`:
+`{ cells, fromColor, toColor }`. Blocked while a spill animates,
+allowed after a win (stored best is kept).
+
+All state lives in `localStorage` under `color-spill-*` keys:
+
+- `color-spill-theme`, `color-spill-theme-auto` — theme + follow system
+- `color-spill-difficulty` — validated against `DIFFICULTIES`
+- `color-spill-animation` — animation choice
+- `color-spill-best-<difficulty>` — fewest-steps best per difficulty
+- `color-spill-save` — versioned (currently `1`) JSON:
+  `{ version, difficulty, table, startTable, stepCounter, undoHistory }`,
+  written on commit/undo/init/restart, validated on restore (malformed
+  history entries are dropped, not fatal), cleared on a win.
+
+## Conventions
+
+- No `window.confirm()` — use the in-page `alertdialog` (skipped at
+  step 0 or after a win).
+- Settings/difficulty/animation controls follow the radio-group
+  pattern: `role="radio"`, `aria-checked`, roving `tabindex`.
 
 ## No Commands Exist
+
 - No lint, typecheck, test, or build scripts
-- No package.json, no node_modules
+- No `package.json`, no `node_modules`
 - No CI/CD configuration
