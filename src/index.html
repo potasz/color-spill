@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-palette="standard">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -15,13 +15,15 @@
   <meta name="apple-mobile-web-app-title" content="Color Spill">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <script>
-    // Set the theme before first paint to avoid a light/dark flash.
+    // Set the theme and palette before first paint to avoid flashes.
     // Mirrors the logic in js/theme.js; theme.js re-applies it on load.
     try {
       var auto = localStorage.getItem('color-spill-theme-auto') === 'true';
       var stored = localStorage.getItem('color-spill-theme');
       var system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', auto ? system : (stored || system));
+      var palette = localStorage.getItem('color-spill-palette');
+      document.documentElement.setAttribute('data-palette', palette === 'colorblind' ? palette : 'standard');
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="css/style.css">
@@ -97,6 +99,14 @@
         <label class="theme-auto">
           <input type="checkbox" id="themeAuto"> Follow system preference
         </label>
+      </fieldset>
+
+      <fieldset class="setting-group">
+        <legend>Board palette</legend>
+        <div class="palette-toggle" role="radiogroup" aria-label="Select board palette">
+          <button class="palette-option" data-palette="standard" role="radio" aria-checked="true" tabindex="0">Standard</button>
+          <button class="palette-option" data-palette="colorblind" role="radio" aria-checked="false" tabindex="-1">Colorblind-friendly</button>
+        </div>
       </fieldset>
 
       <fieldset class="setting-group">

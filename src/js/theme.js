@@ -1,10 +1,13 @@
 document.addEventListener('DOMContentLoaded', function() {
   const STORAGE_KEY = 'color-spill-theme';
   const AUTO_KEY = 'color-spill-theme-auto';
+  const PALETTE_KEY = 'color-spill-palette';
+  const PALETTES = ['standard', 'colorblind'];
 
   const html = document.documentElement;
   const themeAutoCheckbox = document.getElementById('themeAuto');
   const themeOptions = document.querySelectorAll('.theme-option');
+  const paletteOptions = document.querySelectorAll('.palette-option');
   const settingsBtn = document.getElementById('settingsBtn');
   const settingsPanel = document.getElementById('settings-panel');
   const overlay = document.getElementById('overlay');
@@ -30,6 +33,20 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.setAttribute('aria-checked', isActive);
       btn.tabIndex = isActive ? 0 : -1;
     });
+  }
+
+  function setPalette(palette) {
+    const resolved = PALETTES.includes(palette) ? palette : 'standard';
+    html.setAttribute('data-palette', resolved);
+    try {
+      localStorage.setItem(PALETTE_KEY, resolved);
+    } catch (e) {}
+    paletteOptions.forEach(btn => {
+      const isActive = btn.dataset.palette === resolved;
+      btn.setAttribute('aria-checked', isActive);
+      btn.tabIndex = isActive ? 0 : -1;
+    });
+    document.dispatchEvent(new CustomEvent('palettechange', { detail: { palette: resolved } }));
   }
 
   function setAuto(auto) {
@@ -91,6 +108,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
+  paletteOptions.forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      setPalette(btn.dataset.palette);
+    });
+  });
+
   if (themeAutoCheckbox) {
     themeAutoCheckbox.addEventListener('change', function(e) {
       setAuto(e.target.checked);
@@ -112,6 +136,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const stored = localStorage.getItem(STORAGE_KEY);
     setTheme(stored || getSystemTheme());
   }
+
+  setPalette(localStorage.getItem(PALETTE_KEY));
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
     if (isAuto) {

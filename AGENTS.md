@@ -36,7 +36,8 @@ cd src && python3 -m http.server 8000
   `window.ColorSpillBoard` (plus a `module.exports` guard). See below.
 - `src/js/main.js` — Game state, spill/undo/win logic, canvas rendering
   and animations, persistence, and all UI event wiring.
-- `src/js/theme.js` — Settings panel and light/dark theme handling.
+- `src/js/theme.js` — Settings panel, light/dark theme, and board
+  palette (standard / colorblind-friendly) handling.
 
 ## Game Model
 
@@ -85,6 +86,9 @@ allowed after a win (stored best is kept).
 All state lives in `localStorage` under `color-spill-*` keys:
 
 - `color-spill-theme`, `color-spill-theme-auto` — theme + follow system
+- `color-spill-palette` — board palette: `standard` or `colorblind`
+  (Okabe–Ito). Orthogonal to theme via `data-palette`; the board stores
+  color names only, so saves are palette-independent.
 - `color-spill-difficulty` — validated against `DIFFICULTIES`
 - `color-spill-animation` — animation choice
 - `color-spill-best-<difficulty>` — fewest-steps best per difficulty
@@ -110,6 +114,9 @@ or booleans only; no board contents or personal data.
 - `undo_used` — successful `undo()`: `difficulty`, `steps` (after decrement)
 - `difficulty_changed` — confirmed/step-0/win switch: `from`, `to`
 - `animation_changed` — `handleAnimationClick()`: `animation` (resolved name)
+- `palette_changed` — `setPalette()` in `theme.js` via `palettechange`
+  event: `palette` (resolved name; init-time dispatch precedes the
+  `main.js` listener, so only user switches are tracked)
 
 ## Conventions
 

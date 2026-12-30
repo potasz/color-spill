@@ -99,6 +99,19 @@
   }
 }
 
+/* Colorblind-friendly board palette (Okabe–Ito). Orthogonal to
+   light/dark: redefines only the six game colors. Must come after
+   the dark blocks above and use :root[...] so it wins the cascade
+   in all four light/dark x palette combinations. */
+:root[data-palette="colorblind"] {
+  --color-red: #D55E00;
+  --color-green: #009E73;
+  --color-blue: #0072B2;
+  --color-yellow: #F0E442;
+  --color-purple: #CC79A7;
+  --color-turquoise: #56B4E9;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -699,6 +712,43 @@ body {
 .theme-auto input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
+}
+
+.palette-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
+.palette-option {
+  appearance: none;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  min-height: var(--touch-target);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.palette-option:hover {
+  border-color: var(--text-secondary);
+}
+
+.palette-option:focus-visible {
+  border-color: var(--border-focus);
+  outline: none;
+}
+
+.palette-option[aria-checked="true"] {
+  border-color: var(--border-focus);
+  background-color: var(--bg-primary);
 }
 
 .animation-toggle {

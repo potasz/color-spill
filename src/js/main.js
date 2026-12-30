@@ -668,6 +668,19 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
+  function handlePaletteChange(e) {
+    // The caches hold palette-dependent values; a switch must invalidate
+    // them or the canvas keeps rendering the old palette. A mid-animation
+    // switch is fine: draw() samples the live values each frame.
+    colorRgbCache.clear();
+    cssCache.clear();
+    draw();
+    if (isGameWon) {
+      drawReady();
+    }
+    trackEvent("palette_changed", { palette: e.detail.palette });
+  }
+
   function handleResize() {
     setupHighDPICanvas();
     draw();
@@ -838,6 +851,7 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener("orientationchange", () => {
       setTimeout(handleResize, 100);
     });
+    document.addEventListener("palettechange", handlePaletteChange);
   }
 
   bindEvents();
