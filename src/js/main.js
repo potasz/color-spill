@@ -74,6 +74,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
   let CELL_CENTERS = null;
 
+  // Fire a Umami custom event. Guarded and swallowed: the tracker is
+  // loaded with defer and may be blocked/unavailable, and analytics
+  // must never break the game. Data values: string, number, or boolean.
+  function trackEvent(name, data) {
+    if (typeof window.umami?.track !== "function") return;
+    try {
+      window.umami.track(name, data);
+    } catch (e) {}
+  }
+
   function getCssVariable(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
@@ -510,6 +520,11 @@ document.addEventListener('DOMContentLoaded', function() {
       clearSavedGame();
       isGameWon = true;
       wonWithNewBest = recordBest();
+      trackEvent("game_won", {
+        difficulty: currentDifficulty,
+        steps: stepCounter,
+        new_best: wonWithNewBest
+      });
       setPaletteEnabled(false);
       updateBestDisplay();
       drawReady();
@@ -554,6 +569,7 @@ document.addEventListener('DOMContentLoaded', function() {
     updateStepCounter();
     updateUndoButton();
     saveGame();
+    trackEvent("undo_used", { difficulty: currentDifficulty, steps: stepCounter });
   }
 
   function bestStorageKey() {
@@ -637,17 +653,18 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
     if (await showConfirm("Restart this game? Your current progress will be lost.", "Restart")) {
+      const steps = stepCounter;
       restart();
+      trackEvent("game_restarted", { difficulty: currentDifficulty, steps });
     }
   }
 
   async function handleNewGameClick() {
-    if (stepCounter === 0 || isGameWon) {
+    const confirmed = stepCounter === 0 || isGameWon ||
+      await showConfirm("Start a new game? Your current progress will be lost.", "New Game");
+    if (confirmed) {
       init();
-      return;
-    }
-    if (await showConfirm("Start a new game? Your current progress will be lost.", "New Game")) {
-      init();
+      trackEvent("game_started", { difficulty: currentDifficulty });
     }
   }
 
@@ -671,6 +688,7 @@ document.addEventListener('DOMContentLoaded', function() {
       btn.setAttribute("aria-checked", isActive ? "true" : "false");
       btn.tabIndex = isActive ? 0 : -1;
     });
+    return resolvedName;
   }
 
   function readSavedAnimation() {
@@ -747,7 +765,8 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function handleAnimationClick(e) {
-    selectAnimation(e.currentTarget.dataset.animation);
+    const name = selectAnimation(e.currentTarget.dataset.animation);
+    trackEvent("animation_changed", { animation: name });
   }
 
   function readSavedDifficulty() {
@@ -779,14 +798,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const name = e.currentTarget.dataset.difficulty;
     if (name === currentDifficulty || !DIFFICULTIES[name]) return;
     const label = name.charAt(0).toUpperCase() + name.slice(1);
-    if (stepCounter === 0 || isGameWon) {
+    const confirmed = stepCounter === 0 || isGameWon ||
+      await showConfirm(`Switch to ${label}? Your current progress will be lost.`, "Switch");
+    if (confirmed) {
+      const from = currentDifficulty;
       selectDifficulty(name);
       init();
-      return;
-    }
-    if (await showConfirm(`Switch to ${label}? Your current progress will be lost.`, "Switch")) {
-      selectDifficulty(name);
-      init();
+      trackEvent("difficulty_changed", { from, to: name });
     }
   }
 

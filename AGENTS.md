@@ -90,6 +90,24 @@ All state lives in `localStorage` under `color-spill-*` keys:
   written on commit/undo/init/restart, validated on restore (malformed
   history entries are dropped, not fatal), cleared on a win.
 
+## Analytics
+
+Umami Cloud (cookie-free). The tracker script lives in `src/index.html`
+(`data-website-id` is a public identifier, not a secret — dashboard
+credentials/API tokens must never be committed or put in client code).
+Custom events go through the guarded `trackEvent(name, data)` helper in
+`main.js` only — never call `window.umami.track` directly, and never
+track clicks: fire on committed actions only (after confirm dialogs
+resolve, on the successful path). Property values are strings, numbers,
+or booleans only; no board contents or personal data.
+
+- `game_won` — `commitSpill()`: `difficulty`, `steps`, `new_best`
+- `game_started` — New Game button only (not initial load/restore): `difficulty`
+- `game_restarted` — confirmed Restart only: `difficulty`, `steps` (pre-restart)
+- `undo_used` — successful `undo()`: `difficulty`, `steps` (after decrement)
+- `difficulty_changed` — confirmed/step-0/win switch: `from`, `to`
+- `animation_changed` — `handleAnimationClick()`: `animation` (resolved name)
+
 ## Conventions
 
 - No `window.confirm()` — use the in-page `alertdialog` (skipped at
