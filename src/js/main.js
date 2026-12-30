@@ -402,14 +402,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function drawReady() {
     const fontSize = Math.min(canvasDisplayWidth, canvasDisplayHeight) / 10;
-    ctx.font = `${fontSize}px Arial`;
-    ctx.fillStyle = getCssVariable('--text-primary') || "#1a1a2e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Well done!", canvasDisplayWidth / 2, canvasDisplayHeight / 2);
+    ctx.fillStyle = getCssVariable('--text-primary') || "#1a1a2e";
+    // Dark outline keeps the text readable on light final colors
+    // (e.g. yellow) in dark theme, where --text-primary is near-white.
+    ctx.strokeStyle = "#1a1a2e";
+    ctx.lineJoin = "round";
+    const drawLine = (text, size, y) => {
+      ctx.font = `${size}px Arial`;
+      ctx.lineWidth = size * 0.14;
+      ctx.strokeText(text, canvasDisplayWidth / 2, y);
+      ctx.fillText(text, canvasDisplayWidth / 2, y);
+    };
+    drawLine("Well done!", fontSize, canvasDisplayHeight / 2);
     if (wonWithNewBest) {
-      ctx.font = `${fontSize * 0.55}px Arial`;
-      ctx.fillText("New best!", canvasDisplayWidth / 2, canvasDisplayHeight / 2 + fontSize * 0.85);
+      drawLine("New best!", fontSize * 0.55, canvasDisplayHeight / 2 + fontSize * 0.85);
     }
   }
 
