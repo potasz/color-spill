@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#fafafa"/>
+  <!-- 4x4 grid; top-left connected region is blue (the "spill") -->
+  <rect x="7" y="7" width="11" height="11" rx="2" fill="#1565c0"/>
+  <rect x="20" y="7" width="11" height="11" rx="2" fill="#1565c0"/>
+  <rect x="33" y="7" width="11" height="11" rx="2" fill="#e53935"/>
+  <rect x="46" y="7" width="11" height="11" rx="2" fill="#43a047"/>
+  <rect x="7" y="20" width="11" height="11" rx="2" fill="#1565c0"/>
+  <rect x="20" y="20" width="11" height="11" rx="2" fill="#1565c0"/>
+  <rect x="33" y="20" width="11" height="11" rx="2" fill="#fdd835"/>
+  <rect x="46" y="20" width="11" height="11" rx="2" fill="#8e24aa"/>
+  <rect x="7" y="33" width="11" height="11" rx="2" fill="#00acc1"/>
+  <rect x="20" y="33" width="11" height="11" rx="2" fill="#1565c0"/>
+  <rect x="33" y="33" width="11" height="11" rx="2" fill="#00acc1"/>
+  <rect x="46" y="33" width="11" height="11" rx="2" fill="#e53935"/>
+  <rect x="7" y="46" width="11" height="11" rx="2" fill="#8e24aa"/>
+  <rect x="20" y="46" width="11" height="11" rx="2" fill="#43a047"/>
+  <rect x="33" y="46" width="11" height="11" rx="2" fill="#00acc1"/>
+  <rect x="46" y="46" width="11" height="11" rx="2" fill="#fdd835"/>
+</svg>

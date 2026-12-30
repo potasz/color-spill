@@ -26,6 +26,9 @@ cd src && python3 -m http.server 8000
 - `src/index.html` — UI markup: difficulty selector, canvas, color
   palette, actions, settings panel, in-page confirm dialog. Inline
   `<head>` script applies the saved/system theme before first paint.
+- `src/favicon.svg`, `src/manifest.json`, `src/icons/` — favicon and
+  PWA install assets (192/512 PNGs, 180px apple-touch-icon). No
+  service worker: installability needs only the manifest + icons.
 - `src/css/style.css` — All styles, `--color-*` palette variables,
   light/dark (`[data-theme]`), responsive breakpoints, win animation,
   `prefers-reduced-motion` handling.
